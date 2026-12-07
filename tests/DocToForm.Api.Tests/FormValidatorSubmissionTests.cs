@@ -133,4 +133,40 @@ public class FormValidatorSubmissionTests
         var form = Form(Field("age", FieldType.Number, validation: new FieldValidation { Min = 18, Message = "Adults only." }));
         Assert.Equal(["Adults only."], Errors(form, new { age = 12 }));
     }
+
+    [Fact]
+    public void Choices_must_be_one_of_the_options()
+    {
+        var form = Form(Choice("gender", FieldType.Dropdown, "female", "male"), Choice("days", FieldType.CheckboxGroup, "mon", "tue"));
+        Assert.Empty(Errors(form, new { gender = "female", days = new[] { "mon" } }));
+        Assert.Equal(["Choose one of the options for gender."], Errors(form, new { gender = "robot" }));
+        Assert.Equal(["days has an answer that isn't one of its options."], Errors(form, new { days = new[] { "sun" } }));
+    }
+
+    [Fact]
+    public void Table_cells_are_checked_per_row()
+    {
+        var table = Field("contacts", FieldType.RepeatingTable);
+        table.Columns =
+        [
+            new TableColumn { Id = "name", Label = "Name", Type = ColumnType.Text, Required = true },
+            new TableColumn { Id = "age", Label = "Age", Type = ColumnType.Number },
+            new TableColumn { Id = "seen", Label = "Seen", Type = ColumnType.Date },
+            new TableColumn { Id = "kind", Label = "Kind", Type = ColumnType.Dropdown, Options = [new FieldOption { Value = "a", Label = "A" }] }
+        ];
+        var form = Form(table);
+        Assert.Empty(Errors(form, new { contacts = new[] { new { name = "Ravi", age = "40", seen = "2026-01-02", kind = "a" } } }));
+        Assert.Equal(
+            ["contacts: Name is required in row 1.", "contacts: Age in row 1 isn't valid.", "contacts: Seen in row 1 isn't valid.", "contacts: Kind in row 1 isn't valid."],
+            Errors(form, new { contacts = new[] { new { name = "", age = "forty", seen = "soon", kind = "z" } } }));
+    }
+
+    [Fact]
+    public void Fixed_table_rows_are_named_in_errors()
+    {
+        var table = Field("kpi", FieldType.Table);
+        table.FixedRows = ["Revenue", "Margin"];
+        table.Columns = [new TableColumn { Id = "target", Label = "Target", Type = ColumnType.Number, Required = true }];
+        Assert.Equal(["kpi: Target is required in 'Margin'."], Errors(Form(table), new { kpi = new[] { new { target = "5" }, new { target = "" } } }));
+    }
 }

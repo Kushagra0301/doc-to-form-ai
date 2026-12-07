@@ -22,7 +22,9 @@ CHOOSING CONTROLS
 - Person or organisation name, ID, short code, registry number, title -> text
 - Long free text, description, comments, rationale to write -> textarea (rich_text only if formatting matters)
 - Date or date of birth -> date. A date of birth or any date that can't be in the future gets
-  validation.maxDate "today"; a date that must be today or later gets validation.minDate "today".
+  validation.maxDate "today"; use validation.minDate "today" only when the document makes clear the
+  date is always in the future when the form is filled in (a start date on a form returned after starting
+  is not).
   Signature and sign-off dates get maxDate "today". Never write a calendar date in minDate or maxDate
   unless the document states that exact limit.
 - Age, count, measurement, percentage, dose -> number, with validation.unit set (e.g. "years", "%", "mg", "mL/min/1.73 m2").
@@ -42,7 +44,14 @@ CHOOSING CONTROLS
   marked with X) is a table like this: fixedRows = the procedures, one static column per visit with its
   marks in values. Copy the cells; never summarise a table into static_text. "values" is null for columns
   the user fills in. A table's sourceRef is the id of the table block it comes from.
-- A table or list the user adds entries to (adverse events, medications, visits that repeat) -> repeating_table
+- A rating grid (row labels down the side, a scale such as Poor/Fair/Good or 1-5 across the top, empty
+  cells) -> table with fixedRows = the row labels and one dropdown column whose options are the scale
+  headings in order. Don't make a column per scale point.
+- A table or list the user adds entries to (adverse events, medications, visits that repeat) -> repeating_table.
+  Blank rows that are only numbered (1, 2, 3...) are space for entries, so that table is a repeating_table
+  too, without a column for the number.
+- A sign-off table (rows of roles, columns such as Name, Signature, Date) -> not a table, because a table
+  cell can't hold a signature: for each role a name text field, a signature field and a date field.
 - Signature, sign-off, investigator approval -> signature (add a date field next to it when a date is implied)
 - Instructions or notes the user must read -> static_text with the text in "content"
 - Checkbox markers like [X] YES / [ ] NO or ☒/☐ in the document mean a choice: use radio with Yes/No options

@@ -79,6 +79,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   onConfirm,
+  tone = "danger",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -86,6 +87,8 @@ export function ConfirmDialog({
   description: React.ReactNode;
   confirmLabel: string;
   onConfirm: () => void;
+  // "danger" for deleting; "primary" for going ahead with something that can be changed later.
+  tone?: "danger" | "primary";
 }) {
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -99,7 +102,7 @@ export function ConfirmDialog({
               <Button variant="secondary">Cancel</Button>
             </AlertDialog.Cancel>
             <AlertDialog.Action asChild>
-              <Button variant="danger" onClick={onConfirm}>
+              <Button variant={tone === "danger" ? "danger" : "primary"} onClick={onConfirm}>
                 {confirmLabel}
               </Button>
             </AlertDialog.Action>

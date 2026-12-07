@@ -300,3 +300,43 @@ On a phone the landing page had its menu button on the right and opened a small 
 - At 375 px, the landing, dashboard, forms, upload and form pages all show the same bar, and the landing menu opens the same drawer with Home marked as current.
 - The form editor keeps its own bar (menu, back arrow, title), with the menu still on the left.
 - The desktop landing page looks as before. `next build` passes.
+
+## Step 28: Deep test on the live site, and what it changed (7 Dec 2026)
+
+I wrote six new documents of different kinds and ran each through the live app: an employee onboarding form, a quarterly business review template and a workplace incident report in Word, and a customer survey, a purchase order and a long remote-working policy in PDF. Three bad files went in too: an empty Word file, a scanned PDF with no text and a text file renamed to `.pdf`. The script that makes them is in `tests/live-check`.
+
+### What already worked
+
+- All six analysed in 23 to 38 seconds. The three bad files were refused with 422, 422 and 415 and a clear message.
+- Every control from the brief's table came out where it should: name as text, date of birth as a date with no future dates, age as a whole number, gender as a dropdown, yes/no as radio, "tick all that apply" as checkboxes, emergency contacts as a repeating table, KPIs as a fixed table, signatures with a date beside them.
+- Percentages got `%` and the stated ranges ("3 to 15", "8 and 40"). Fields marked `*` or "(required)" were required, "(optional)" ones were not.
+- The 2-page policy became short read-only sections and only its request form became fields, so paragraphs were not turned into questions.
+- On the live API, an edited form saved with sections deleted, reordered and added, labels, types, options, table columns and required flags changed. Regenerating one section with an instruction ("split the address") worked and did not save by itself. A draft refused submissions, publishing worked, and 10 kinds of bad answers were refused while a good one was stored.
+
+### What was wrong, and the fixes
+
+1. **PDF tables with empty cells were lost.** Blank forms are mostly empty cells, and the extractor only split cells at wide gaps between words, so the survey's rating grid and the purchase order's tables were flattened into one paragraph with the sentence above them. `PdfExtractor` now reads the lines the PDF draws: vertical lines give the columns (empty cells kept), horizontal lines tell a new row from text wrapping inside a cell, and a table ends where its grid ends. Paths that are neither stroked nor filled are clipping areas and are ignored; the questionnaire PDF from Step 11 had one around the whole page. It still gives the same 21 blocks.
+2. **Paragraphs ran together in PDFs.** Lines were joined unless the gap was larger than a line height, which merged numbered clauses. A line now also starts a new paragraph when it sits clearly further down than the page's usual line spacing.
+3. **A rating grid became a text column.** New prompt rule: rows down the side and a scale across the top become one dropdown per row.
+4. **A start date could not be in the past**, though the onboarding form is returned after the start date. The prompt now limits a date to the future only when the document makes that clear.
+5. **Numbered blank rows (1, 2, 3, 4) became a fixed table, and a sign-off grid got read-only signature columns** that nobody could sign. The model ignored prompt rules for these, so `Ai/TableShapes.cs` fixes them after the AI step: numbered rows become a repeating table, and a table with a Signature column becomes name, signature and date fields for each row (rows marked "if ..." are optional).
+6. **The API accepted answers that are not options**, such as "robot" for gender, and never checked table cells. `FormValidator` now checks choices against the options and each table row's required, number, date and dropdown cells.
+
+### Research and what came from it
+
+I read up on form-filling and form-builder practice: Baymard and NN/g on inline errors, the GOV.UK Design System's error summary and validation pattern, and how Adobe AEM Forms, FormAssembly and PlatoForms handle importing a PDF (all of them keep a review step and say plainly that detection can be wrong). Most of it the app already did: errors under each field after leaving it, answers kept after an error, "Optional" instead of asterisks, the review screen next to the original. Three gaps were worth closing:
+
+- **Error summary.** A failed submit now shows a box at the top listing each problem as a link that jumps to its field, and focus moves to it so screen readers read it out. Before, it showed only a count.
+- **Answers kept while filling in.** A live form saves answers in the browser as they are typed and brings them back after a refresh, with a "Start again" link. They are cleared once the form is sent.
+- **Progress.** The bar at the bottom shows how many required answers are given.
+
+And on the review screen:
+
+- **Checked sections.** Each section of a form made from a document has a "Mark checked" button, the top bar counts them, and publishing with unchecked sections asks first. The marks are a note for the reviewer, kept in their browser.
+
+### Check it
+
+- 102 backend tests pass (13 new: drawn-grid tables, wrapped cells, text under a table, paragraph spacing, table shapes, options and table cells in submissions).
+- All six documents rerun on the local API: the survey's rating grid is one dropdown per row, the purchase order's order lines are a repeating table and its approvals are name, signature and date fields, the start date has no lower limit, and the other three forms are unchanged.
+- In the browser: submitting an empty form showed the summary with focus on it, a summary link moved focus to its field, a typed answer came back after a reload with "1 of 3" progress, "Start again" cleared it, and "Mark checked" updated the counter.
+- `next build` and lint pass.

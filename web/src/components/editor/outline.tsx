@@ -12,11 +12,12 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, Copy, EllipsisVertical, GripVertical, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, CircleAlert, Copy, EllipsisVertical, GripVertical, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { CONTROLS } from "@/lib/controls";
 import { PRESET_GROUPS, PRESETS, fromPreset, type Preset } from "@/lib/presets";
 import type { FormField, FormSection, ValidationIssue } from "@/lib/form-schema";
 import { newSection, uniqueId, useEditor } from "@/lib/editor-store";
+import { useReview } from "@/lib/review";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
@@ -98,6 +99,9 @@ function SectionCard({
   const select = useEditor((st) => st.select);
   const selected = useEditor((st) => st.selection?.kind === "section" && st.selection.sectionId === s.id);
   const [open, setOpen] = useState(true);
+  const reviewOn = useReview((r) => r.enabled);
+  const isChecked = useReview((r) => r.checked.includes(s.id));
+  const toggleChecked = useReview((r) => r.toggle);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -176,6 +180,21 @@ function SectionCard({
             </p>
           ))}
         </div>
+        {reviewOn && (
+          <button
+            type="button"
+            aria-pressed={isChecked}
+            onClick={() => toggleChecked(s.id)}
+            title={isChecked ? "Checked against the document. Click to undo." : "Mark this section as checked against the document"}
+            className={cn(
+              "mt-0.5 flex h-8 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] border px-2.5 text-[12px] font-medium transition-colors",
+              isChecked ? "border-transparent bg-success-tint text-success" : "border-rule text-ink-2 hover:border-rule-strong hover:text-ink",
+            )}
+          >
+            <Check className="size-3.5" />
+            {isChecked ? "Checked" : "Mark checked"}
+          </button>
+        )}
         <Menu>
           <MenuTrigger
             aria-label={`Actions for section ${s.title || "Untitled section"}`}

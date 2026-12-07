@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { FormProvider, useForm } from "react-hook-form";
+import { useEffect, useMemo, useState } from "react";
+import { FormProvider, useForm, useWatch, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { Resolver } from "react-hook-form";
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { CircleAlert, CircleCheck, History } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { buildSchema, defaultValues, toSubmission, type FormValues } from "@/lib/build-zod";
 import type { FormDefinition } from "@/lib/form-schema";
@@ -17,18 +17,69 @@ import { FieldControl } from "./field-control";
 export function FormRenderer({ definition, formId, mode }: { definition: FormDefinition; formId?: string; mode: "live" | "preview" }) {
   const schema = useMemo(() => buildSchema(definition), [definition]);
   const defaults = useMemo(() => defaultValues(definition), [definition]);
+  const fields = useMemo(() => definition.sections.flatMap((s) => s.fields).filter((f) => f.type !== "static_text"), [definition]);
+
+  // Answers are kept in this browser while a live form is filled in, so a refresh or a closed tab
+  // doesn't lose them (save-and-continue in Typeform, Jotform and others). Cleared after sending.
+  // The key includes the field ids, so answers saved for an older version of the form are ignored.
+  // This component only mounts after hydration, so reading localStorage on first render is safe.
+  const draftKey = mode === "live" && formId ? `answers:${formId}:${fields.map((f) => f.id).join(",")}` : null;
+  const [draft] = useState<FormValues | null>(() => {
+    if (!draftKey) return null;
+    try {
+      const saved = localStorage.getItem(draftKey);
+      return saved ? (JSON.parse(saved) as FormValues) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [restored, setRestored] = useState(!!draft);
+
   const methods = useForm<FormValues>({
     // The schema is built at runtime, so TypeScript can't infer its type; FormValues describes it.
     resolver: zodResolver(schema) as unknown as Resolver<FormValues>,
-    defaultValues: defaults,
+    defaultValues: draft ? { ...defaults, ...draft } : defaults,
     // Errors appear when the user leaves a field, then update as they type (NN/g, CXL guidance).
     mode: "onTouched",
-    shouldFocusError: true,
+    // On a failed submit, focus goes to the error summary instead (GOV.UK pattern), which links to each field.
+    shouldFocusError: false,
   });
   const [done, setDone] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const errorCount = Object.keys(methods.formState.errors).length;
+  const errors = methods.formState.errors;
+  const errorList = fields.filter((f) => errors[f.id]).map((f) => ({ field: f, message: messageOf(errors[f.id]) }));
+  const errorCount = errorList.length;
+
+  const values = useWatch({ control: methods.control });
+  const touched = methods.formState.isDirty;
+  useEffect(() => {
+    if (!draftKey || !touched) return;
+    const t = setTimeout(() => {
+      try {
+        localStorage.setItem(draftKey, JSON.stringify(values));
+      } catch {}
+    }, 500);
+    return () => clearTimeout(t);
+  }, [draftKey, values, touched]);
+  const forgetDraft = () => {
+    if (draftKey) localStorage.removeItem(draftKey);
+  };
+
+  const required = fields.filter((f) => f.required && !(f.type === "checklist" && f.validation?.checklistRule === "none"));
+  const answered = required.filter((f) => isAnswered(values[f.id])).length;
+
+  function showSummary() {
+    // Wait for the summary to render, then move focus to it so screen readers announce the errors.
+    requestAnimationFrame(() => document.getElementById("error-summary")?.focus());
+  }
+
+  function goTo(fieldId: string) {
+    const el = document.querySelector<HTMLElement>(`[data-field-id="${CSS.escape(fieldId)}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.querySelector<HTMLElement>("input, select, textarea, button, [tabindex]")?.focus({ preventScroll: true });
+  }
 
   async function onValid(values: FormValues) {
     setServerError(null);
@@ -38,12 +89,14 @@ export function FormRenderer({ definition, formId, mode }: { definition: FormDef
     }
     try {
       await api.submitForm(formId, toSubmission(definition, values));
+      forgetDraft();
       setDone(true);
     } catch (e) {
       if (e instanceof ApiError && e.errors) {
         // The API found problems the browser didn't: show each under its field.
         for (const [key, messages] of Object.entries(e.errors)) methods.setError(key, { message: messages[0] });
-        setServerError("Some answers need fixing. They are marked below.");
+        setServerError("Some answers need fixing.");
+        showSummary();
       } else setServerError(e instanceof ApiError ? (e.detail ?? e.title) : "Couldn't send the form. Try again.");
     }
   }
@@ -54,13 +107,16 @@ export function FormRenderer({ definition, formId, mode }: { definition: FormDef
         <CircleCheck className="size-8 text-success" />
         <p className="mt-3 text-[18px] font-medium">{mode === "live" ? "Response saved" : "All answers are valid"}</p>
         <p className="mt-1 max-w-md text-[15px] text-ink-2">
-          {mode === "live" ? "Thank you. Your answers were recorded." : "This is a preview, so nothing was saved. Publish the form to collect responses."}
+          {mode === "live"
+            ? "Thank you. Your answers were recorded."
+            : "This is a preview, so nothing was saved. Publish the form to collect responses."}
         </p>
         <Button
           variant="secondary"
           className="mt-6"
           onClick={() => {
             methods.reset(defaults);
+            setRestored(false);
             setDone(false);
           }}
         >
@@ -71,7 +127,57 @@ export function FormRenderer({ definition, formId, mode }: { definition: FormDef
 
   return (
     <FormProvider {...methods}>
-      <form noValidate onSubmit={methods.handleSubmit(onValid)} className="space-y-10">
+      <form noValidate onSubmit={methods.handleSubmit(onValid, showSummary)} className="space-y-10">
+        {restored && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--radius-panel)] border border-rule bg-surface px-4 py-3 text-[14px]">
+            <History className="size-4 shrink-0 text-ink-2" />
+            <span className="flex-1">Your earlier answers on this device were brought back.</span>
+            <button
+              type="button"
+              className="font-medium underline underline-offset-2 hover:no-underline"
+              onClick={() => {
+                forgetDraft();
+                methods.reset(defaults);
+                setRestored(false);
+              }}
+            >
+              Start again
+            </button>
+          </div>
+        )}
+
+        {/* Error summary: what to fix, each linked to its field (GOV.UK, NN/g). */}
+        {methods.formState.isSubmitted && errorCount > 0 && (
+          <div
+            id="error-summary"
+            tabIndex={-1}
+            role="alert"
+            aria-labelledby="error-summary-title"
+            className="rounded-[var(--radius-panel)] border-2 border-danger bg-danger-tint px-5 py-4 focus:outline-none"
+          >
+            <h2 id="error-summary-title" className="flex items-center gap-2 text-[16px] font-semibold text-danger">
+              <CircleAlert className="size-5 shrink-0" />
+              {errorCount === 1 ? "1 answer needs fixing" : `${errorCount} answers need fixing`}
+            </h2>
+            <ul className="mt-2 space-y-1 pl-7">
+              {errorList.map(({ field, message }) => (
+                <li key={field.id}>
+                  <a
+                    href={`#${field.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      goTo(field.id);
+                    }}
+                    className="text-[14px] text-danger underline underline-offset-2 hover:no-underline"
+                  >
+                    {message}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {definition.sections.map((s) => (
           <section key={s.id} aria-labelledby={`sec-${s.id}`} className="space-y-6">
             <div className="border-b border-rule pb-3">
@@ -88,13 +194,39 @@ export function FormRenderer({ definition, formId, mode }: { definition: FormDef
 
         <div className="sticky bottom-0 -mx-4 border-t border-rule bg-ground/95 px-4 py-4 backdrop-blur-sm sm:mx-0 sm:rounded-[var(--radius-panel)] sm:border sm:px-5">
           {(serverError || (methods.formState.isSubmitted && errorCount > 0)) && (
-            <p role="alert" className="mb-3 flex items-center gap-2 text-[14px] text-danger">
+            <p className="mb-3 flex items-center gap-2 text-[14px] text-danger">
               <CircleAlert className="size-4 shrink-0" />
-              {serverError ?? `${errorCount} answer${errorCount === 1 ? " needs" : "s need"} fixing. The first one is selected.`}
+              {serverError && errorCount === 0
+                ? serverError
+                : `${errorCount} answer${errorCount === 1 ? " needs" : "s need"} fixing. See the list at the top.`}
             </p>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[13px] text-ink-2">{mode === "preview" ? "Preview: answers are checked but not saved." : "Fields without “Optional” must be filled in."}</p>
+            <div className="min-w-0 flex-1">
+              {required.length > 0 && (
+                <div className="mb-1.5 flex max-w-xs items-center gap-2.5">
+                  <div
+                    className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2"
+                    role="progressbar"
+                    aria-label="Required answers given"
+                    aria-valuemin={0}
+                    aria-valuemax={required.length}
+                    aria-valuenow={answered}
+                  >
+                    <div
+                      className="h-full rounded-full bg-ink transition-[width] duration-300"
+                      style={{ width: `${(answered / required.length) * 100}%` }}
+                    />
+                  </div>
+                  <span className="tabular shrink-0 text-[13px] font-medium">
+                    {answered} of {required.length}
+                  </span>
+                </div>
+              )}
+              <p className="text-[13px] text-ink-2">
+                {mode === "preview" ? "Preview: answers are checked but not saved." : "Fields without “Optional” must be filled in."}
+              </p>
+            </div>
             <Button type="submit" size="lg" loading={methods.formState.isSubmitting}>
               {mode === "preview" ? "Check answers" : "Submit form"}
             </Button>
@@ -103,4 +235,24 @@ export function FormRenderer({ definition, formId, mode }: { definition: FormDef
       </form>
     </FormProvider>
   );
+}
+
+// The first message in a field's errors; tables keep theirs per row and cell.
+function messageOf(err: FieldErrors[string]): string {
+  if (!err) return "Check this field.";
+  if (typeof err.message === "string" && err.message) return err.message;
+  for (const v of Object.values(err)) {
+    if (v && typeof v === "object") {
+      const m = messageOf(v as FieldErrors[string]);
+      if (m !== "Check this field.") return m;
+    }
+  }
+  return "Check this field.";
+}
+
+function isAnswered(v: unknown): boolean {
+  if (v === undefined || v === null || v === false) return false;
+  if (typeof v === "string") return v.trim() !== "";
+  if (Array.isArray(v)) return v.length > 0;
+  return true;
 }

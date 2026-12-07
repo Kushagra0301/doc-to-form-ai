@@ -161,6 +161,19 @@ public static class FormValidator
                     issues.Add(new(field.Id, v.Message ?? $"{field.Label} has the wrong format."));
             }
 
+            // A choice must be one of the field's options (the browser only offers those, but the API
+            // can be called directly).
+            var allowed = field.Options?.Select(o => o.Value).ToHashSet();
+            if (allowed != null && field.Type is FieldType.Dropdown or FieldType.Radio &&
+                (value.ValueKind != JsonValueKind.String || !allowed.Contains(value.GetString()!)))
+                issues.Add(new(field.Id, $"Choose one of the options for {field.Label}."));
+            if (allowed != null && field.Type is FieldType.CheckboxGroup or FieldType.Checklist && value.ValueKind == JsonValueKind.Array &&
+                value.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String || !allowed.Contains(x.GetString()!)))
+                issues.Add(new(field.Id, $"{field.Label} has an answer that isn't one of its options."));
+
+            if (field.Type is FieldType.Table or FieldType.RepeatingTable)
+                issues.AddRange(ValidateRows(field, value));
+
             if (field.Type == FieldType.Checklist && v?.ChecklistRule != null && value.ValueKind == JsonValueKind.Array)
             {
                 var ticked = value.GetArrayLength();
@@ -180,6 +193,53 @@ public static class FormValidator
             }
         }
         return issues;
+    }
+
+    // Table cells: required columns filled, numbers and dates readable, dropdowns from their options.
+    private static IEnumerable<ValidationIssue> ValidateRows(FormField field, JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Array)
+        {
+            yield return new(field.Id, $"{field.Label} must be a list of rows.");
+            yield break;
+        }
+        var rows = value.EnumerateArray().ToList();
+        if (field.Type == FieldType.Table && field.FixedRows != null && rows.Count > field.FixedRows.Count)
+            yield return new(field.Id, $"{field.Label} has more rows than the table allows.");
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var rowName = field.FixedRows != null && i < field.FixedRows.Count ? $"'{field.FixedRows[i]}'" : $"row {i + 1}";
+            if (rows[i].ValueKind != JsonValueKind.Object)
+            {
+                yield return new(field.Id, $"{field.Label}: {rowName} is not a row.");
+                continue;
+            }
+            foreach (var col in field.Columns ?? [])
+            {
+                if (col.Type == ColumnType.Static) continue;
+                rows[i].TryGetProperty(col.Id, out var cell);
+                var text = cell.ValueKind switch
+                {
+                    JsonValueKind.String => cell.GetString()!.Trim(),
+                    JsonValueKind.Number => cell.GetRawText(),
+                    _ => ""
+                };
+                if (col.Type == ColumnType.Checkbox) continue;
+                if (text.Length == 0)
+                {
+                    if (col.Required) yield return new(field.Id, $"{field.Label}: {col.Label} is required in {rowName}.");
+                    continue;
+                }
+                var bad = col.Type switch
+                {
+                    ColumnType.Number => !double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _),
+                    ColumnType.Date => !DateOnly.TryParseExact(text, "yyyy-MM-dd", out _),
+                    ColumnType.Dropdown => col.Options != null && col.Options.All(o => o.Value != text),
+                    _ => false
+                };
+                if (bad) yield return new(field.Id, $"{field.Label}: {col.Label} in {rowName} isn't valid.");
+            }
+        }
     }
 
     private static bool IsEmpty(JsonElement v) => v.ValueKind switch

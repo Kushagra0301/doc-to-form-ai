@@ -11,11 +11,12 @@ import { api, ApiError } from "@/lib/api";
 import { errorText, keys, useForm } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
 import { selectionFromPath, useEditor } from "@/lib/editor-store";
+import { useReview } from "@/lib/review";
 import type { FormDefinition, FormSection, ValidationIssue } from "@/lib/form-schema";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, Skeleton, Tooltip } from "@/components/ui/misc";
-import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
+import { ConfirmDialog, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
 import { DocumentBlocks } from "@/components/documents/document-blocks";
 import { Outline } from "./outline";
 import { RegenerateDialog } from "./regenerate-dialog";
@@ -46,6 +47,7 @@ export function FormEditor({ params }: { params: Promise<{ id: string }> }) {
   // Load the saved form into the editor once per form (later refetches don't overwrite edits).
   useEffect(() => {
     if (form.data && useEditor.getState().formId !== id) load(id, form.data.definition);
+    if (form.data && useReview.getState().formId !== id) useReview.getState().load(id, !!form.data.documentId);
   }, [form.data, id, load]);
 
   if (!hydrated || form.isLoading || (form.data && !ready)) return <EditorSkeleton />;
@@ -96,6 +98,10 @@ function Editor({
   const [save, setSave] = useState<SaveState>("saved");
   const [issues, setIssues] = useState<ValidationIssue[]>(initialIssues);
   const [publishing, setPublishing] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  const reviewOn = useReview((r) => r.enabled);
+  const checked = useReview((r) => r.checked);
+  const unchecked = reviewOn ? def.sections.filter((s) => !checked.includes(s.id)) : [];
   const [regen, setRegen] = useState<FormSection | null>(null);
   const [tab, setTab] = useState<"document" | "form">("form");
   const [flash, setFlash] = useState<string | null>(null);
@@ -252,6 +258,20 @@ function Editor({
   return (
     // data-focus-mode hides the app sidebar and top bar (see globals.css), so the editor gets the whole screen.
     <div data-focus-mode className="flex min-h-dvh flex-col lg:h-dvh lg:min-h-0">
+      <ConfirmDialog
+        open={confirmPublish}
+        onOpenChange={setConfirmPublish}
+        tone="primary"
+        title={`Publish with ${unchecked.length} section${unchecked.length === 1 ? "" : "s"} not checked?`}
+        description={
+          <>
+            The AI can misread a document, so each section is worth comparing with the original. Not marked as checked yet:{" "}
+            {unchecked.map((s) => s.title || "Untitled section").join(", ")}.
+          </>
+        }
+        confirmLabel="Publish anyway"
+        onConfirm={publish}
+      />
       {/* Top bar */}
       <div className="sticky top-0 z-20 border-b border-rule bg-surface">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6">
@@ -279,6 +299,11 @@ function Editor({
                 {status} · v{version}
               </Badge>
               <SaveLabel state={save} published={status === "Published"} />
+              {reviewOn && def.sections.length > 0 && (
+                <span className="tabular hidden sm:inline">
+                  · {def.sections.length - unchecked.length} of {def.sections.length} sections checked
+                </span>
+              )}
             </div>
           </div>
 
@@ -309,7 +334,7 @@ function Editor({
             </Button>
             <Tooltip content={issues.length ? `Fix ${issues.length} problem${issues.length === 1 ? "" : "s"} first` : status === "Published" && save === "saved" ? "Already published" : "Make the form available to fill in"}>
               <span>
-                <Button onClick={publish} loading={publishing} disabled={issues.length > 0 || (status === "Published" && save === "saved")}>
+                <Button onClick={() => (unchecked.length > 0 && status !== "Published" ? setConfirmPublish(true) : publish())} loading={publishing} disabled={issues.length > 0 || (status === "Published" && save === "saved")}>
                   {!publishing && <Send />}
                   Publish
                 </Button>
