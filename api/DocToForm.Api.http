@@ -1,0 +1,6 @@
+@DocToForm.Api_HostAddress = http://localhost:5171
+
+GET {{DocToForm.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
