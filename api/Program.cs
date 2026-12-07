@@ -22,8 +22,8 @@ builder.Services.AddHealthChecks();
 
 // Database: PostgreSQL through EF Core. The connection string comes from
 // ConnectionStrings__Default (env var) or appsettings.
-var connectionString = builder.Configuration.GetConnectionString("Default")
-    ?? throw new InvalidOperationException("ConnectionStrings:Default is not set.");
+var connectionString = ConnectionString.ToNpgsql(builder.Configuration.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("ConnectionStrings:Default is not set."));
 builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
 
 // Document extraction

@@ -1,0 +1,28 @@
+# Render Blueprint for the API: in Render choose New > Blueprint and pick this repository.
+# Values marked "sync: false" are secrets or depend on other services; Render asks for them.
+services:
+  - type: web
+    name: doc-to-form-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: ./api
+    healthCheckPath: /health
+    # Only rebuild when the API changes, not on every frontend commit.
+    buildFilter:
+      paths:
+        - api/**
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      # Neon's connection string, pasted as it is (postgresql://...). Use the direct one, not the pooled one.
+      - key: ConnectionStrings__Default
+        sync: false
+      - key: OpenAI__ApiKey
+        sync: false
+      - key: OpenAI__Model
+        value: gpt-5-mini
+      # The Vercel address of the web app, e.g. https://doc-to-form.vercel.app
+      - key: Cors__Origins__0
+        sync: false

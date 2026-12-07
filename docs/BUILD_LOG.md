@@ -258,5 +258,18 @@ The API used `EnsureCreated`, which can make the tables once but never change th
 ### Check it
 
 - Took a `pg_dump` backup first. After the change the local database has the `InitialCreate` row in its history and still has its 5 documents, 13 forms and 3 submissions. A second restart reports "No migrations were applied".
-- Built a fresh database from the migration with `dotnet ef database update` and compared `pg_dump --schema-only` of both: identical apart from the random `estrict` token pg_dump adds.
+- Built a fresh database from the migration with `dotnet ef database update` and compared `pg_dump --schema-only` of both: identical apart from the random `
+estrict` token pg_dump adds.
 - The 89 tests still pass.
+
+## Step 25: Getting ready to deploy (7 Dec 2026)
+
+- `render.yaml`: a Render Blueprint for the API (Docker, free plan, Singapore, health check on `/health`, rebuilds only when `api/` changes). Secrets are left for Render to ask for.
+- `web/vercel.json` and `web/src/app/api/keep-alive/route.ts`: a Vercel cron job every 10 minutes that keeps the free Render API awake. It only answers requests that carry `CRON_SECRET`.
+- `Data/ConnectionString.cs`: Neon gives a `postgresql://` URL, Npgsql wants `Host=...;Database=...`. The API now accepts both, including `sslmode` and `channel_binding`, so the URL can be pasted as it is. Three tests added (92 in total).
+- The deploy steps are in the README.
+
+### Check it
+
+- Built the production image from `api/Dockerfile` and ran it the way Render will: Production mode, `PORT=10000`, a new empty database and a URL-style connection string. The migration made all four tables, `/health` answered, the OpenAPI document is off in Production, CORS allowed the configured origin and refused another, a PDF upload gave its 21 blocks, and analysis without a key failed cleanly with 502.
+- Ran a production build of the web app with a test `CRON_SECRET`: `/api/keep-alive` gives 401 with no or a wrong secret, and 200 with the API's health status with the right one.

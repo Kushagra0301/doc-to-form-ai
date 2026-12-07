@@ -108,6 +108,17 @@ On Git Bash for Windows, put `MSYS_NO_PATHCONV=1` in front so `/repo/api` isn't 
 | `Cors__Origins__0` | API config | `http://localhost:3000` | The web app's address. |
 | `NEXT_PUBLIC_API_URL` | `web/.env.local` | `http://localhost:8080` | Where the web app finds the API. |
 
+## Deploy
+
+The database runs on Neon, the API on Render (Docker, from `render.yaml`) and the web app on Vercel. Each one needs the address of another, so set them up in this order.
+
+1. **Neon.** Create a project (region: Asia Pacific, Singapore, next to the Render region). Copy the connection string with connection pooling turned off. It looks like `postgresql://user:password@ep-....neon.tech/neondb?sslmode=require`, and the API accepts it as it is.
+2. **Render.** New > Blueprint, pick this repository. Render reads `render.yaml` and asks for three values: `ConnectionStrings__Default` (the Neon string), `OpenAI__ApiKey`, and `Cors__Origins__0` (the Vercel address; put `https://example.com` for now). When it's live, `https://<service>.onrender.com/health` says `Healthy`. The tables are created on the first start.
+3. **Vercel.** Add New > Project, import this repository, set Root Directory to `web`. Add two environment variables: `NEXT_PUBLIC_API_URL` (the Render address, no trailing slash) and `CRON_SECRET` (any long random string). Deploy.
+4. **Back in Render**, set `Cors__Origins__0` to the Vercel address (for example `https://doc-to-form.vercel.app`, no trailing slash). Render redeploys by itself.
+
+Render's free plan sleeps after 15 minutes without traffic. `web/vercel.json` runs a cron job every 10 minutes that calls `/api/keep-alive` on the web app, which calls the API's `/health`. Vercel sends `CRON_SECRET` with the request; other callers get 401.
+
 ## API
 
 | Method and path | What it does |
