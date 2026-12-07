@@ -6,7 +6,7 @@ Built from the impeccable skill (Operate mode, craft floor) and the parts of tas
 
 Operate. People in clinical operations, QA and business teams turn long documents into forms at a desk, in daylight, for 20-60 minutes at a time. They need to find things fast, trust what the AI did, and fix it. The interface is a working tool first; the look shows in type, palette, density and one signature move, never in the layout or the controls.
 
-Light theme, chosen from the scene (office daylight, documents that are themselves white pages).
+Visual reference (chosen by Kushagra on 7 Dec 2026): a monochrome CRM dashboard. White sidebar with grouped nav, an olive-cream band holding the toolbar and the key numbers, and a board of bordered cards below. Light and dark themes, switched from the sidebar; the first visit follows the operating system.
 
 ## Signature move: the highlighter thread
 
@@ -14,29 +14,26 @@ Every field the AI suggests remembers the paragraph or table it came from (`sour
 
 ## Palette
 
-| Token | Value | Use |
-|---|---|---|
-| `--ground` | `#F6F5F1` | App background, warm paper |
-| `--surface` | `#FFFFFF` | Panels, inputs, the document page |
-| `--surface-2` | `#EFEDE6` | Hover rows, table headers, subtle fills |
-| `--rule` | `#DFDCD2` | Borders and dividers |
-| `--ink` | `#17202B` | Main text |
-| `--ink-2` | `#4A5361` | Secondary text (passes 4.5:1 on ground) |
-| `--ink-3` | `#6B7280` | Placeholders, meta (only on white, large or 14px+) |
-| `--primary` | `#0E5E52` | Primary actions, selection, links, focus ring |
-| `--primary-hover` | `#0A4A41` | Primary hover |
-| `--primary-tint` | `#E3EFEC` | Selected row, active tab background |
-| `--highlight` | `#FBE38A` | The highlighter thread (source block) |
-| `--highlight-edge` | `#E8C547` | Highlight border |
-| `--danger` | `#B42318` / tint `#FDECEA` | Errors, delete, blocking issues |
-| `--warning` | `#9A5B00` / tint `#FFF4DE` | Warnings, AI low confidence |
-| `--success` | `#11714A` / tint `#E5F4EC` | Published, saved |
+Tokens live in `web/src/app/globals.css`. `:root` is light, `.dark` on `<html>` swaps every value.
 
-The shell has a deep ink sidebar (`#17202B`) with light text, so the app doesn't read as a grey screen with one accent. State colours appear only where they mean something.
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--ground` / `--surface` | `#FFFFFF` | `#0F0F0F` / `#171717` | Page and panels |
+| `--surface-2` | `#F3F3F1` | `#222221` | Hover rows, active nav, skeletons |
+| `--band` | `#F3F3EA` | `#1B1C17` | The olive-cream band at the top of a page |
+| `--card-muted` | `#F3F3F1` | `#1D1D1C` | Cards in a finished column (Published) |
+| `--rule` / `--rule-strong` | `#DCDCD7` / `#C4C4BD` | `#2C2C2A` / `#43433F` | Borders, chart hatching |
+| `--ink` / `--ink-2` / `--ink-3` | `#161616` / `#565656` / `#8A8A86` | `#F2F2EE` / `#B0B0AA` / `#85857F` | Text |
+| `--primary` / `--on-primary` | `#1C1C1C` / white | `#F2F2EE` / `#121212` | Primary buttons, focus ring, solid chart bars |
+| `--invert` / `--invert-ink` | `#1C1C1C` / white | `#F2F2EE` / `#141414` | The featured card (the draft you touched last) |
+| `--highlight` | `#FBE38A` | `#6B5A12` | The highlighter thread |
+| danger / warning / success | with tints | lighter values on dark tints | Only where they mean something |
+
+The palette is monochrome on purpose; colour appears only for state and the highlighter.
 
 ## Type
 
-- UI: **IBM Plex Sans** (400, 500, 600), self-hosted with `next/font`. Fits regulated, technical documents and isn't the default Inter look.
+- UI: **Inter** (variable, self-hosted with @fontsource-variable/inter), to match the reference.
 - Data: **IBM Plex Mono** only for real codes: field ids, block refs (b12), protocol numbers in tables. Never as decoration.
 - Scale: 12 / 13 / 14 / 16 / 20 / 24 / 32 px. Editor panels at 13-14px (dense). The fill form at 16px (comfortable). Page titles 24px, weight 600, tracking -0.02em.
 - Numbers in tables and counts use `font-variant-numeric: tabular-nums`.
@@ -45,7 +42,7 @@ The shell has a deep ink sidebar (`#17202B`) with light text, so the app doesn't
 ## Space, shape, depth
 
 - 4px spacing grid: 4, 8, 12, 16, 24, 32, 48. Tight inside groups, more space between groups, more above a heading than below.
-- Radii: 6px inputs and buttons, 10px panels and menus, full pills only for small status badges.
+- Radii: 8px inputs and buttons, 10px menus, 12px panels and cards, full pills only for small counts and badges.
 - Depth is declared once: panels use a 1px `--rule` border and no shadow. Only floating things (menus, popovers, dialogs, toasts) get a shadow: `0 8px 24px -8px rgb(23 32 43 / 0.18)`.
 - Equal left and right content edges on every screen.
 
@@ -78,4 +75,4 @@ Plain product language. Errors name the problem and the fix: "This PDF is a scan
 
 ## Banned here
 
-Eyebrow labels above headings, gradient text, glass or blur as decoration, a coloured bar down one side of a box, nested cards, same-size icon cards as page structure, big-number stat tiles, section numbers like 01/02/03, a modal for anything that doesn't need to interrupt.
+Eyebrow labels above headings, gradient text, glass or blur as decoration, a coloured bar down one side of a box, nested cards, section numbers like 01/02/03, a modal for anything that doesn't need to interrupt. Big numbers are allowed only inside the band, as plain text with a label and an arrow link, never as boxed tiles.

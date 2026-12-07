@@ -40,7 +40,7 @@ export function Tooltip({ content, children }: { content: React.ReactNode; child
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
           sideOffset={6}
-          className="z-50 max-w-64 rounded-md bg-ink px-2.5 py-1.5 text-xs text-white shadow-[var(--shadow-float)]"
+          className="z-50 max-w-64 rounded-md bg-invert px-2.5 py-1.5 text-xs text-invert-ink shadow-[var(--shadow-float)]"
         >
           {content}
         </TooltipPrimitive.Content>

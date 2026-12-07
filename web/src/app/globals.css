@@ -1,38 +1,91 @@
 @import "tailwindcss";
 
-/* Design tokens from DESIGN.md. Every colour in the app comes from here. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens from DESIGN.md. Every colour in the app comes from here.
+   Light is the default; .dark on <html> swaps the whole palette. */
 :root {
-  --ground: #f6f5f1;
+  color-scheme: light;
+  --ground: #ffffff;
   --surface: #ffffff;
-  --surface-2: #efede6;
-  --rule: #dfdcd2;
-  --ink: #17202b;
-  --ink-2: #4a5361;
-  --ink-3: #6b7280;
-  --primary: #0e5e52;
-  --primary-hover: #0a4a41;
-  --primary-tint: #e3efec;
+  --surface-2: #f3f3f1;
+  --band: #f3f3ea;
+  --card-muted: #f3f3f1;
+  --rule: #dcdcd7;
+  --rule-strong: #c4c4bd;
+  --ink: #161616;
+  --ink-2: #565656;
+  --ink-3: #8a8a86;
+  --primary: #1c1c1c;
+  --primary-hover: #363636;
+  --primary-tint: #ececea;
+  --on-primary: #ffffff;
+  --invert: #1c1c1c;
+  --invert-ink: #ffffff;
+  --invert-ink-2: #b4b4b0;
+  --invert-rule: #3a3a3a;
   --highlight: #fbe38a;
   --highlight-edge: #e8c547;
   --danger: #b42318;
+  --danger-hover: #931c13;
   --danger-tint: #fdecea;
   --warning: #9a5b00;
   --warning-tint: #fff4de;
   --success: #11714a;
   --success-tint: #e5f4ec;
-  --shell: #17202b;
-  --shell-ink: #c9d1dc;
-  --shell-ink-strong: #ffffff;
-  --shell-hover: #232e3c;
+  --online: #22c55e;
 
-  --shadow-float-value: 0 8px 24px -8px rgb(23 32 43 / 0.18), 0 2px 6px -2px rgb(23 32 43 / 0.08);
+  --shadow-float-value: 0 8px 24px -8px rgb(0 0 0 / 0.18), 0 2px 6px -2px rgb(0 0 0 / 0.08);
   --ease-out-value: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark {
+  color-scheme: dark;
+  --ground: #0f0f0f;
+  --surface: #171717;
+  --surface-2: #222221;
+  --band: #1b1c17;
+  --card-muted: #1d1d1c;
+  --rule: #2c2c2a;
+  --rule-strong: #43433f;
+  --ink: #f2f2ee;
+  --ink-2: #b0b0aa;
+  --ink-3: #85857f;
+  --primary: #f2f2ee;
+  --primary-hover: #d9d9d3;
+  --primary-tint: #2a2a28;
+  --on-primary: #121212;
+  --invert: #f2f2ee;
+  --invert-ink: #141414;
+  --invert-ink-2: #5a5a56;
+  --invert-rule: #d4d4ce;
+  --highlight: #6b5a12;
+  --highlight-edge: #a68b1d;
+  --danger: #f97066;
+  --danger-hover: #fda29b;
+  --danger-tint: #3a1714;
+  --warning: #f5b544;
+  --warning-tint: #33260d;
+  --success: #4cc38a;
+  --success-tint: #11291d;
+
+  --shadow-float-value: 0 8px 24px -8px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.4);
 }
 
 @theme inline {
   --color-ground: var(--ground);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-band: var(--band);
+  --color-card-muted: var(--card-muted);
+  --color-rule-strong: var(--rule-strong);
+  --color-on-primary: var(--on-primary);
+  --color-invert: var(--invert);
+  --color-invert-ink: var(--invert-ink);
+  --color-invert-ink-2: var(--invert-ink-2);
+  --color-invert-rule: var(--invert-rule);
+  --color-danger-hover: var(--danger-hover);
+  --color-online: var(--online);
   --color-rule: var(--rule);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
@@ -48,18 +101,14 @@
   --color-warning-tint: var(--warning-tint);
   --color-success: var(--success);
   --color-success-tint: var(--success-tint);
-  --color-shell: var(--shell);
-  --color-shell-ink: var(--shell-ink);
-  --color-shell-ink-strong: var(--shell-ink-strong);
-  --color-shell-hover: var(--shell-hover);
 
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 
 :root {
-  --radius-control: 6px;
-  --radius-panel: 10px;
+  --radius-control: 8px;
+  --radius-panel: 12px;
   --shadow-float: var(--shadow-float-value);
   --ease-out: var(--ease-out-value);
 }
@@ -76,6 +125,8 @@
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.5;
+    font-feature-settings: "cv11", "ss01";
+    transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
   }
 
   /* Browser surfaces carry the design too (DESIGN.md: Browser surfaces). */
@@ -151,4 +202,41 @@
   background: var(--surface-2);
   border-radius: 4px;
   animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+/* Diagonal hatch used for the "draft" bars in charts, like the reference. */
+.hatch {
+  background-image: repeating-linear-gradient(-45deg, var(--rule-strong) 0 1.5px, transparent 1.5px 5px);
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+}
+
+/* Horizontal board that snaps column by column on small screens. */
+.board-scroll {
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.board-scroll::-webkit-scrollbar {
+  display: none;
+}
+.board-scroll > * {
+  scroll-snap-align: start;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
 }

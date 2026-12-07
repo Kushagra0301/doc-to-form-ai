@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Tooltip } from "radix-ui";
 import { Toaster } from "sonner";
 import { useState } from "react";
+import { useTheme } from "@/lib/theme";
 
 // App-wide providers: TanStack Query (server data), tooltips, and toasts.
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -17,10 +18,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
       }),
   );
 
+  const { theme } = useTheme();
+
   return (
     <QueryClientProvider client={queryClient}>
       <Tooltip.Provider>{children}</Tooltip.Provider>
       <Toaster
+        theme={theme}
         position="bottom-right"
         toastOptions={{
           style: {

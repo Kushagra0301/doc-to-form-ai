@@ -48,3 +48,38 @@ The upload returns 29 blocks, b1 to b29, the same layout listed in HANDOFF.md (h
 ### Still to verify
 
 The OpenAI call itself: whether the strict schema is accepted, and whether `gpt-5-mini` with `reasoning_effort: low` works.
+
+## Step 13: New look, light and dark themes, dashboard (7 Dec 2026)
+
+Kushagra picked a monochrome CRM dashboard as the visual reference. The app keeps its own content (documents and forms) and copies the look.
+
+### What changed
+
+- `web/src/app/globals.css`: new tokens. `:root` holds the light values, `.dark` holds the dark ones. `@custom-variant dark` lets Tailwind's `dark:` classes follow the `.dark` class instead of the OS setting.
+- `web/src/lib/theme.ts`: if the user picked a theme before, use it; otherwise follow the OS. A tiny script in `<head>` (in `layout.tsx`) sets the class before the first paint, so there is no white flash in dark mode. `useTheme()` reads and changes it.
+- Font: Inter (`@fontsource-variable/inter`) replaces IBM Plex Sans. Plex Mono stays for codes.
+- `app-shell.tsx`: white sidebar with Dashboard, Upload document, Documents, Forms, then Recent forms and Recent documents (status dot: green analysed, red failed), and the theme switch at the bottom. Below 1024px the sidebar becomes a drawer opened from a top bar.
+- `components/dashboard/`: the home page. The band has search, Sort by, Filters, Upload document, a "This week" chart (hatched bars are uploads, solid bars are saved forms), a gauge of forms published, and two numbers. Below it, a board with four columns: Uploaded, Analysing, In review, Published. The draft you touched last is shown as the dark featured card.
+- `components/ui/menu.tsx`: styled Radix dropdown menu and a confirm dialog (used for Delete).
+- `lib/queries.ts`: shared TanStack Query hooks, so the sidebar and dashboard use one cache.
+
+### Responsive behaviour
+
+- 1280px and up: sidebar, four board columns side by side.
+- 768 to 1279px: drawer menu, two board columns, the band in two rows.
+- Under 768px: the board scrolls sideways one column at a time (scroll snap), with the next column peeking in.
+
+### Problems and fixes
+
+1. If you see "Hydration failed because the server rendered HTML didn't match the client", then data from the API reached the browser cache before React finished hydrating, so the first client render differed from the server HTML. `lib/use-hydrated.ts` returns false until hydration ends, and data-driven parts render their skeletons until then.
+2. ESLint `react-hooks/set-state-in-effect` on closing the drawer after navigation: replaced the effect with the "store the previous value in state" pattern.
+3. On phones the first board column snapped flush to the screen edge: `scroll-px-4` makes scroll snap respect the padding.
+
+### Check it
+
+```powershell
+docker compose up -d
+npm --prefix web run dev
+```
+
+Open http://localhost:3000, switch the theme from the bottom of the sidebar, and resize the window.
