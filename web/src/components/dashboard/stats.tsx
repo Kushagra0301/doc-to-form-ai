@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import type { DocumentSummary, FormSummary } from "@/lib/form-schema";
 import { cn } from "@/lib/utils";
 import { motion, useReducedMotion } from "framer-motion";
@@ -45,8 +43,8 @@ export function WeekChart({ docs, forms }: { docs: DocumentSummary[]; forms: For
 
   return (
     <figure className="min-w-0">
-      <figcaption className="mb-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <span className="text-[15px] font-medium">This week</span>
+      <figcaption className="mb-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span className="sr-only">Uploads and saved forms by day, this week.</span>
         <span className="flex items-center gap-3 text-[11px] text-ink-2">
           <span className="flex items-center gap-1.5">
             <span className="hatch inline-block size-2.5 rounded-[2px]" /> Uploaded
@@ -57,22 +55,22 @@ export function WeekChart({ docs, forms }: { docs: DocumentSummary[]; forms: For
         </span>
       </figcaption>
       <div className="grid grid-cols-[auto_1fr] gap-x-3">
-        <div className="tabular flex h-[76px] flex-col justify-between text-right text-[10px] leading-none text-ink">
+        <div className="tabular flex h-[132px] flex-col justify-between text-right text-[10px] leading-none text-ink">
           <span>{max}</span>
           <span>{max / 2}</span>
           <span>0</span>
         </div>
-        <div className="flex h-[76px] items-end justify-between gap-1.5 sm:gap-2.5">
+        <div className="flex h-[132px] items-end justify-between gap-1.5 sm:gap-2.5">
           {DAYS.map((day, i) => (
             <div key={day} className="flex h-full flex-1 items-end justify-center gap-[3px]">
               <span
-                className="hatch w-full max-w-[14px] rounded-t-[2px] transition-[height] duration-500 ease-[var(--ease-out)]"
+                className="hatch w-full max-w-[16px] rounded-t-[2px] transition-[height] duration-500 ease-[var(--ease-out)]"
                 style={{ height: uploaded[i] ? pct(uploaded[i]) : 3 }}
                 title={`${day}: ${uploaded[i]} uploaded`}
               />
               <span
                 className={cn(
-                  "w-full max-w-[14px] rounded-t-[2px] transition-[height] duration-500 ease-[var(--ease-out)]",
+                  "w-full max-w-[16px] rounded-t-[2px] transition-[height] duration-500 ease-[var(--ease-out)]",
                   saved[i] ? "bg-primary" : "bg-rule",
                 )}
                 style={{ height: saved[i] ? pct(saved[i]) : 3 }}
@@ -94,7 +92,6 @@ export function WeekChart({ docs, forms }: { docs: DocumentSummary[]; forms: For
   );
 }
 
-// Semicircle of ticks; the first `value`% of them are dark.
 // Share of forms published, as a row of segments: solid for published,
 // hatched for drafts, the same pairing as the week chart.
 export function PublishMeter({ published, total }: { published: number; total: number }) {
@@ -106,13 +103,12 @@ export function PublishMeter({ published, total }: { published: number; total: n
   return (
     <figure className="min-w-0">
       <div className="flex items-baseline justify-between gap-3">
-        <figcaption className="text-[13px] font-medium">Forms published</figcaption>
-        <span className="text-[12px] text-ink-2 tabular">
-          {published} of {total}
+        <span className="text-[48px] leading-none font-medium tracking-[-0.04em]">
+          <RollingNumber value={pct} format={(n) => `${n}%`} />
         </span>
-      </div>
-      <div className="mt-3 text-[40px] leading-none font-medium tracking-[-0.03em]">
-        <RollingNumber value={pct} format={(n) => `${n}%`} />
+        <span className="text-[13px] text-ink-2 tabular">
+          {published} of {total} forms
+        </span>
       </div>
       <div
         role="meter"
@@ -121,7 +117,7 @@ export function PublishMeter({ published, total }: { published: number; total: n
         aria-valuemax={100}
         aria-valuenow={pct}
         aria-valuetext={`${published} of ${total} forms published`}
-        className="mt-4 flex h-9 gap-[3px]"
+        className="mt-6 flex h-14 gap-[3px]"
       >
         {Array.from({ length: segments }, (_, i) => (
           <motion.span
@@ -145,19 +141,5 @@ export function PublishMeter({ published, total }: { published: number; total: n
         </span>
       </div>
     </figure>
-  );
-}
-
-export function BigNumber({ value, label, href }: { value: number; label: React.ReactNode; href: string }) {
-  return (
-    <div className="flex min-w-0 flex-col justify-between gap-6">
-      <div className="tabular text-[30px] leading-none font-medium tracking-[-0.03em] sm:text-[34px]">
-        <RollingNumber value={value} />
-      </div>
-      <Link href={href} className="group flex items-end justify-between gap-3 text-[12px] leading-snug text-ink-2 hover:text-ink">
-        <span>{label}</span>
-        <ArrowRight className="size-5 shrink-0 text-ink transition-transform duration-150 group-hover:translate-x-0.5" />
-      </Link>
-    </div>
   );
 }

@@ -114,3 +114,18 @@ Before this step only the dashboard existed. Now every screen in the flow is bui
 Checked in the browser at 1440px, tablet and phone sizes, in light and dark: the preloader, Ctrl+K, the theme switch, the document page, the lists, the form and the editor with its settings sheet. No horizontal scroll at 375px, and fresh page loads log no console errors. `npx next build` passes, with the `[id]` routes partly prerendered.
 
 Not yet checked: the OpenAI analysis and Regenerate, which need a key in `.env`.
+
+## Step 16: Dashboard as a card grid (7 Dec 2026)
+
+Kushagra sent two new references (the Datara finance dashboard and Plane's dashboards) and asked for that structure. The band and the four-column board are replaced by a grid of cards, still in the monochrome tokens.
+
+- `components/dashboard/widgets.tsx`: `Widget` is the card shell. The cards are:
+  - Fields drafted by AI: the big number, with Upload document and a drawing of a page turning into a form.
+  - Recent activity: uploads, saved drafts and publishes, grouped by day.
+  - This week and Forms published: the two charts from before, inside cards.
+  - Waiting for you: drafts to review and documents not analysed yet, each with its button. This takes over the job of the board.
+  - Pipeline: how many items are in each stage, from Uploaded to Published.
+- Wide screens use 12 columns, with Recent activity two rows tall on the right. Tablets use 2 columns, phones 1. Recent activity comes last in the HTML so the narrow layouts keep a sensible order.
+- `board.tsx` is deleted. The board's search, sort, filters and delete are still available from Ctrl+K and the Documents and Forms lists.
+
+Checked at 1440px, tablet and phone, in light and dark. No horizontal scroll, no console errors, and `next build` passes.

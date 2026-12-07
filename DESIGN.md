@@ -8,6 +8,8 @@ Operate. People in clinical operations, QA and business teams turn long document
 
 Visual reference (chosen by Kushagra on 7 Dec 2026): a monochrome CRM dashboard. White sidebar with grouped nav, an olive-cream band holding the toolbar and the key numbers, and a board of bordered cards below. Light and dark themes, switched from the sidebar; the first visit follows the operating system.
 
+The dashboard (changed on 7 Dec 2026, after two more references: the Datara finance dashboard and Plane's dashboards) is a grid of cards instead of the band and board. Each card has its title top left and a round arrow link top right. Cards sit on `--surface-2` in light and `--ground` in dark, with 16px corners (`--radius-card`). The layout is 12 columns on wide screens, 2 on tablets and 1 on phones.
+
 ## Signature move: the highlighter thread
 
 Every field the AI suggests remembers the paragraph or table it came from (`sourceRef`). Selecting a field scrolls the document panel to that block and marks it with a highlighter-yellow wash, like a reviewer marking a printed protocol. Hovering a block in the document shows which fields it produced. This is what the reviewer needs most (why did the AI make this?) and it's the one place the design is allowed to be expressive.
@@ -65,9 +67,9 @@ A few motion pieces live in `web/src/components/motion/`, adapted from outside l
 - `theme-toggle.tsx`: the circular reveal theme switch, from Skiper UI (skiper-ui.com, ThemeToggleButton2). The free version asks for credit, which is kept in the file header.
 - `scan-button.tsx`: the Scan Grid Button from Originkit (originkit.dev), used only for "Analyse with AI". It runs its scan while the analysis is in progress.
 - `preloader.tsx`: a short stair preloader in the style of React Bits Pro. It plays once per browser session and never with reduced motion.
-- `segmented.tsx`, `rolling-number.tsx`: tabs with a sliding pill and numbers that roll up in the band, both in the React Bits App UI style.
+- `segmented.tsx`, `rolling-number.tsx`: tabs with a sliding pill and numbers that roll up, both in the React Bits App UI style.
 
-The sidebar highlight slides between links, and board cards fade in one after another. Nothing loops while idle.
+The sidebar highlight slides between links, and the dashboard charts grow in once on load. Nothing loops while idle.
 
 ## States (every screen has all of these)
 
@@ -83,4 +85,4 @@ Plain product language. Errors name the problem and the fix: "This PDF is a scan
 
 ## Banned here
 
-Eyebrow labels above headings, gradient text, glass or blur as decoration, a coloured bar down one side of a box, nested cards, section numbers like 01/02/03, a modal for anything that doesn't need to interrupt. Big numbers are allowed only inside the band, as plain text with a label and an arrow link, never as boxed tiles.
+Eyebrow labels above headings, gradient text, glass or blur as decoration, a coloured bar down one side of a box, nested cards, section numbers like 01/02/03, a modal for anything that doesn't need to interrupt. Big numbers are allowed in the dashboard cards, always with a title saying what they count.

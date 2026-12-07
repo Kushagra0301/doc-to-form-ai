@@ -109,6 +109,7 @@
 :root {
   --radius-control: 8px;
   --radius-panel: 12px;
+  --radius-card: 16px;
   --shadow-float: var(--shadow-float-value);
   --ease-out: var(--ease-out-value);
 }
