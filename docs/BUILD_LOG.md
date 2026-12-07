@@ -273,3 +273,17 @@ estrict` token pg_dump adds.
 
 - Built the production image from `api/Dockerfile` and ran it the way Render will: Production mode, `PORT=10000`, a new empty database and a URL-style connection string. The migration made all four tables, `/health` answered, the OpenAPI document is off in Production, CORS allowed the configured origin and refused another, a PDF upload gave its 21 blocks, and analysis without a key failed cleanly with 502.
 - Ran a production build of the web app with a test `CRON_SECRET`: `/api/keep-alive` gives 401 with no or a wrong secret, and 200 with the API's health status with the right one.
+
+## Step 26: Deployed (7 Dec 2026)
+
+- Database on Neon, API on Render from `render.yaml`, web app on Vercel with `web` as the root directory.
+- Vercel: set `NEXT_PUBLIC_API_URL` to the Render address and redeployed, because Next.js writes it into the bundle at build time. The first build had gone out without it and pointed at `localhost:8080`.
+- Render: set `Cors__Origins__0` to `https://doctoform-eight.vercel.app` (no trailing slash, since the browser sends the origin without one).
+- `CRON_SECRET` still has to be added in Vercel for the keep-alive job.
+
+### Check it
+
+- The live bundle now contains the Render address and no `localhost:8080`.
+- A preflight from the Vercel origin gets `Access-Control-Allow-Origin` back.
+- On the live site: uploaded the DAPA-HFpEF protocol (29 blocks, 8 headings, 6 tables), ran the AI analysis, and got a draft form saved in Neon.
+- `/api/keep-alive` gives 401 without the secret.

@@ -4,6 +4,8 @@ Upload a Word or PDF document and get an editable, validated web form built from
 
 It was built for the Valsparx take-home assignment and tested on the client's sample, a Phase III clinical trial protocol (`Filled_Drug_Study_Protocol_DAPA_HFpEF.docx`), and on a two-page PDF questionnaire.
 
+Live: https://doctoform-eight.vercel.app (the API is at https://doc-to-form-api.onrender.com and sleeps when idle on the free plan, so the first request can take up to a minute).
+
 ## What it does
 
 | Step in the brief | How it works here |
