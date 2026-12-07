@@ -1,0 +1,152 @@
+import { z } from "zod";
+import type { FormDefinition, FormField, TableColumn } from "./form-schema";
+
+// Turns a form definition into a Zod schema, so the browser checks the same rules the API checks
+// in FormValidator.ValidateSubmission. Values are kept as strings while editing (inputs give strings)
+// and converted to numbers and booleans in toSubmission().
+
+export type Row = Record<string, string | boolean>;
+export type FormValues = Record<string, string | boolean | string[] | Row[]>;
+
+const isBlank = (v: unknown) => v === undefined || v === null || (typeof v === "string" && v.trim() === "");
+
+function labelOf(f: FormField) {
+  return f.label || "This field";
+}
+
+function cellSchema(col: TableColumn) {
+  if (col.type === "checkbox") return z.boolean().optional();
+  if (col.type === "static") return z.any().optional();
+  if (col.required) return z.string({ error: `${col.label} is required.` }).trim().min(1, `${col.label} is required.`);
+  return z.string().optional();
+}
+
+function fieldSchema(f: FormField): z.ZodType | null {
+  const v = f.validation ?? {};
+  const required = f.required;
+  const msg = (fallback: string) => v.message || fallback;
+
+  switch (f.type) {
+    case "static_text":
+      return null;
+
+    case "checkbox":
+      return required ? z.literal(true, { error: `${labelOf(f)} must be ticked.` }) : z.boolean();
+
+    case "checkbox_group":
+    case "checklist": {
+      const total = f.options?.length ?? 0;
+      const rule = f.type === "checklist" ? v.checklistRule : null;
+      return z.array(z.string()).superRefine((arr, ctx) => {
+        // A "none" checklist is answered correctly by ticking nothing, so it is never "missing".
+        if (required && arr.length === 0 && rule !== "none") {
+          ctx.addIssue({ code: "custom", message: rule === "all" ? msg(`Tick every item in ${labelOf(f)}.`) : `Select at least one option in ${labelOf(f)}.` });
+          return;
+        }
+        if (rule === "all" && arr.length > 0 && arr.length !== total)
+          ctx.addIssue({ code: "custom", message: msg(`All items in ${labelOf(f)} must be met.`) });
+        if (rule === "none" && arr.length > 0) ctx.addIssue({ code: "custom", message: msg(`No item in ${labelOf(f)} may apply.`) });
+        if (rule === "any" && arr.length === 0 && required) ctx.addIssue({ code: "custom", message: msg(`Select at least one item in ${labelOf(f)}.`) });
+      });
+    }
+
+    case "table":
+    case "repeating_table": {
+      const row = z.object(Object.fromEntries((f.columns ?? []).map((c) => [c.id, cellSchema(c)]))).passthrough();
+      let arr = z.array(row);
+      if (required && f.type === "repeating_table") arr = arr.min(1, `Add at least one row to ${labelOf(f)}.`);
+      return arr;
+    }
+
+    case "number":
+      return z.string().superRefine((s, ctx) => {
+        if (isBlank(s)) {
+          if (required) ctx.addIssue({ code: "custom", message: `${labelOf(f)} is required.` });
+          return;
+        }
+        const n = Number(s);
+        if (Number.isNaN(n)) return ctx.addIssue({ code: "custom", message: `${labelOf(f)} must be a number.` });
+        const unit = v.unit ? ` ${v.unit}` : "";
+        if (v.min != null && n < v.min) ctx.addIssue({ code: "custom", message: msg(`${labelOf(f)} must be at least ${v.min}${unit}.`) });
+        if (v.max != null && n > v.max) ctx.addIssue({ code: "custom", message: msg(`${labelOf(f)} must be at most ${v.max}${unit}.`) });
+      });
+
+    default:
+      // Every other control holds a string: text, long text, email, phone, date, dropdown, radio, signature.
+      return z.string().superRefine((s, ctx) => {
+        if (isBlank(s)) {
+          if (required)
+            ctx.addIssue({
+              code: "custom",
+              message: f.type === "signature" ? `Sign ${labelOf(f)}.` : f.type === "dropdown" || f.type === "radio" ? `Choose an option for ${labelOf(f)}.` : `${labelOf(f)} is required.`,
+            });
+          return;
+        }
+        if (f.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) ctx.addIssue({ code: "custom", message: "Enter an email address like name@example.com." });
+        if (v.minLength != null && s.length < v.minLength) ctx.addIssue({ code: "custom", message: msg(`Use at least ${v.minLength} characters.`) });
+        if (v.maxLength != null && s.length > v.maxLength) ctx.addIssue({ code: "custom", message: msg(`Use at most ${v.maxLength} characters.`) });
+        if (v.pattern) {
+          try {
+            if (!new RegExp(v.pattern).test(s)) ctx.addIssue({ code: "custom", message: msg(`${labelOf(f)} has the wrong format.`) });
+          } catch {
+            // An invalid pattern is reported in the editor, not to the person filling in the form.
+          }
+        }
+      });
+  }
+}
+
+export function buildSchema(def: FormDefinition) {
+  const shape: Record<string, z.ZodType> = {};
+  for (const f of def.sections.flatMap((s) => s.fields)) {
+    const s = fieldSchema(f);
+    if (s) shape[f.id] = s;
+  }
+  return z.object(shape);
+}
+
+// Starting values: the AI's defaultValue where there is one, otherwise empty.
+export function defaultValues(def: FormDefinition): FormValues {
+  const values: FormValues = {};
+  for (const f of def.sections.flatMap((s) => s.fields)) {
+    const d = f.defaultValue ?? "";
+    switch (f.type) {
+      case "static_text":
+        break;
+      case "checkbox":
+        values[f.id] = d === "true";
+        break;
+      case "checkbox_group":
+      case "checklist":
+        values[f.id] = d ? d.split(",").map((x) => x.trim()).filter(Boolean) : [];
+        break;
+      case "table":
+        values[f.id] = (f.fixedRows ?? []).map((label) => emptyRow(f.columns ?? [], label));
+        break;
+      case "repeating_table":
+        values[f.id] = [];
+        break;
+      default:
+        values[f.id] = d;
+    }
+  }
+  return values;
+}
+
+export function emptyRow(columns: TableColumn[], rowLabel?: string): Row {
+  const row: Row = rowLabel ? { _row: rowLabel } : {};
+  for (const c of columns) if (c.type !== "static") row[c.id] = c.type === "checkbox" ? false : "";
+  return row;
+}
+
+// Converts the strings the inputs hold into the JSON the API expects (numbers as numbers).
+export function toSubmission(def: FormDefinition, values: FormValues) {
+  const out: Record<string, unknown> = {};
+  for (const f of def.sections.flatMap((s) => s.fields)) {
+    if (f.type === "static_text") continue;
+    const v = values[f.id];
+    if (f.type === "number") out[f.id] = isBlank(v) ? null : Number(v);
+    else out[f.id] = v ?? null;
+  }
+  return out;
+}

@@ -240,7 +240,7 @@ export function Dashboard() {
                   <Gauge value={publishedPct} label="Forms published" />
                 </div>
                 <BigNumber value={drafts} label={<>Forms waiting<br />for review</>} href="/forms" />
-                <BigNumber value={fields.toLocaleString("en-IN")} label={<>Fields suggested<br />by AI</>} href="/forms" />
+                <BigNumber value={fields} label={<>Fields suggested<br />by AI</>} href="/forms" />
               </>
             )}
           </div>

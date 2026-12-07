@@ -84,3 +84,33 @@ npm --prefix web run dev
 ```
 
 Open http://localhost:3000, switch the theme from the bottom of the sidebar, and resize the window.
+
+## Step 14: The missing pages and a UX pass (7 Dec 2026)
+
+Before this step only the dashboard existed. Now every screen in the flow is built.
+
+- `docs/UX_CHECKLIST.md`: the rules applied, with sources (WCAG 2.2, WebAIM, NN/g, web.dev and others). Highlights: 24px minimum targets, focus never hidden behind the sticky header, labels above fields, errors shown inline after the field is left, a skip link, 4.5:1 text contrast.
+- `/documents/new`: drag and drop or Choose file. Type, empty file and 20 MB limit are checked before upload. The progress bar is announced to screen readers, and a failed upload can be retried.
+- `/documents/[id]`: the document as it was read, block by block, or the original PDF. A panel counts blocks, headings and tables and holds "Analyse with AI". While the analysis runs, its steps tick in one by one. On phones this panel comes before the document so the main action is in view.
+- `/documents` and `/forms`: lists with search. A table from 768px up, cards below that. Delete asks first.
+- `/forms/[id]`: the form as people fill it in. React Hook Form with a Zod schema built from the form definition (`lib/build-zod.ts`), so the browser checks the same rules as `FormValidator.cs`. All 16 field types, including tables and a signature field you can draw or type.
+- `/forms/[id]/edit`: the review editor. Outline on the left, the source document in the middle, settings on the right (one panel at a time under 1280px). Selecting a field highlights the block it came from, and clicking a block selects its field. Fields drag to reorder, with move buttons as the keyboard and touch alternative. Undo and redo (Ctrl+Z, Ctrl+Y), autosave for drafts, a list of problems that blocks Publish, and Regenerate for one section with a side by side compare.
+- Ctrl+K opens a command menu to jump to any page, form or document.
+
+### Problems and fixes
+
+1. If Next.js reports "usePathname() in a Client Component outside of Suspense" on `/forms/[id]`, a client component in the layout read the URL during prerender. The sidebar now sits inside its own `<Suspense>`.
+2. ESLint "Cannot access refs during render" in the editor: which form is loaded now lives in the editor store instead of a ref.
+3. Static table columns have no per-row text in the schema yet, so the renderer leaves them out. This needs a schema change in both `FormSchema.cs` and `form-schema.ts`.
+
+## Step 15: Motion components (7 Dec 2026)
+
+- Theme switch with a circular reveal (Skiper UI), the Scan Grid Button for "Analyse with AI" (Originkit), a once-per-session preloader, segmented tabs, rolling numbers in the band, a sliding sidebar highlight and a staggered board. Credits are in `DESIGN.md` and the file headers. All of it respects reduced motion.
+- `lib/theme-script.ts`: the no-flash theme script moved out of `theme.ts`, because a server component can't reliably import a plain string from a `"use client"` file. The same script hides the preloader on later visits in the session.
+- `next.config.ts`: the Next.js dev badge moved to the bottom right. At bottom left it covered the theme switch.
+
+### Check it
+
+Checked in the browser at 1440px, tablet and phone sizes, in light and dark: the preloader, Ctrl+K, the theme switch, the document page, the lists, the form and the editor with its settings sheet. No horizontal scroll at 375px, and fresh page loads log no console errors. `npx next build` passes, with the `[id]` routes partly prerendered.
+
+Not yet checked: the OpenAI analysis and Regenerate, which need a key in `.env`.

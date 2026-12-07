@@ -15,7 +15,7 @@
   --rule-strong: #c4c4bd;
   --ink: #161616;
   --ink-2: #565656;
-  --ink-3: #8a8a86;
+  --ink-3: #6e6e69;
   --primary: #1c1c1c;
   --primary-hover: #363636;
   --primary-tint: #ececea;
@@ -115,6 +115,8 @@
 
 @layer base {
   html {
+    /* Keeps focused controls clear of the sticky mobile top bar (WCAG 2.4.11). */
+    scroll-padding-top: 4.5rem;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -238,5 +240,15 @@
   from {
     opacity: 0;
     transform: translateY(-4px) scale(0.98);
+  }
+}
+
+/* The intro preloader plays once per session and never for reduced motion. */
+html.no-preloader .preloader {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .preloader {
+    display: none;
   }
 }

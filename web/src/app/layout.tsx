@@ -4,7 +4,9 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { AppShell } from "@/components/app-shell";
-import { themeScript } from "@/lib/theme";
+import { themeScript } from "@/lib/theme-script";
+import { Preloader } from "@/components/motion/preloader";
+import { CommandMenu } from "@/components/command-menu";
 
 export const metadata: Metadata = {
   title: { default: "Doc-to-Form", template: "%s · Doc-to-Form" },
@@ -27,7 +29,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body>
         <Providers>
+          <Preloader />
           <AppShell>{children}</AppShell>
+          <CommandMenu />
         </Providers>
       </body>
     </html>

@@ -1,0 +1,348 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { Eye, FilePlus2, Files, ListChecks, RotateCw, Search, SquarePen, Trash2 } from "lucide-react";
+import { errorText, useDeleteItem, useDocuments, useForms } from "@/lib/queries";
+import { useHydrated } from "@/lib/use-hydrated";
+import type { DocumentStatus, FormStatus } from "@/lib/form-schema";
+import { cn, formatBytes, formatDate, timeAgo } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Badge, EmptyState, Skeleton, Tooltip } from "@/components/ui/misc";
+import { ConfirmDialog } from "@/components/ui/menu";
+import { PageHeader } from "@/components/page-header";
+
+// One column of a list: header text, how to render the cell, and whether it hides on small screens.
+interface Col<T> {
+  key: string;
+  header: string;
+  cell: (row: T) => React.ReactNode;
+  className?: string;
+}
+
+// A table on wide screens and stacked cards on phones, with search, empty, loading and error states.
+function List<T extends { id: string }>({
+  rows,
+  cols,
+  search,
+  primary,
+  href,
+  actions,
+  loading,
+  error,
+  onRetry,
+  empty,
+}: {
+  rows: T[];
+  cols: Col<T>[];
+  search: (row: T) => string;
+  primary: (row: T) => string;
+  href: (row: T) => string;
+  actions: (row: T) => React.ReactNode;
+  loading: boolean;
+  error: unknown;
+  onRetry: () => void;
+  empty: React.ReactNode;
+}) {
+  const [q, setQ] = useState("");
+  const shown = useMemo(() => rows.filter((r) => search(r).toLowerCase().includes(q.trim().toLowerCase())), [rows, q, search]);
+
+  if (loading)
+    return (
+      <div className="space-y-2">
+        {Array.from({ length: 5 }, (_, i) => (
+          <Skeleton key={i} className="h-14 rounded-[var(--radius-control)]" />
+        ))}
+      </div>
+    );
+  if (error)
+    return (
+      <EmptyState
+        icon={RotateCw}
+        title="Couldn't load the list"
+        action={
+          <Button variant="secondary" onClick={onRetry}>
+            <RotateCw />
+            Try again
+          </Button>
+        }
+      >
+        {errorText(error)}
+      </EmptyState>
+    );
+  if (rows.length === 0) return <>{empty}</>;
+
+  return (
+    <div>
+      <label className="mb-4 flex h-10 max-w-sm items-center gap-2.5 rounded-[var(--radius-control)] border border-rule px-3 focus-within:border-ink">
+        <Search className="size-4 shrink-0 text-ink-2" />
+        <span className="sr-only">Search</span>
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search by name"
+          className="h-full min-w-0 flex-1 bg-transparent text-[14px] placeholder:text-ink-3 focus:outline-none"
+        />
+      </label>
+
+      {shown.length === 0 ? (
+        <p className="py-10 text-center text-[14px] text-ink-2">Nothing matches &ldquo;{q}&rdquo;.</p>
+      ) : (
+        <>
+          {/* Wide screens: a table */}
+          <div className="hidden overflow-hidden rounded-[var(--radius-panel)] border border-rule md:block">
+            <table className="w-full text-[14px]">
+              <thead className="bg-surface-2 text-left text-[12px] text-ink-2">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Name</th>
+                  {cols.map((c) => (
+                    <th key={c.key} className={cn("px-4 py-2.5 font-medium", c.className)}>
+                      {c.header}
+                    </th>
+                  ))}
+                  <th className="w-px px-4 py-2.5">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => (
+                  <tr key={r.id} className="border-t border-rule transition-colors hover:bg-surface-2/60">
+                    <td className="max-w-0 px-4 py-3">
+                      <Link href={href(r)} className="block truncate font-medium hover:underline">
+                        {primary(r)}
+                      </Link>
+                    </td>
+                    {cols.map((c) => (
+                      <td key={c.key} className={cn("px-4 py-3 text-ink-2", c.className)}>
+                        {c.cell(r)}
+                      </td>
+                    ))}
+                    <td className="px-2 py-2">
+                      <div className="flex justify-end gap-0.5">{actions(r)}</div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Phones: cards */}
+          <ul className="space-y-2.5 md:hidden">
+            {shown.map((r) => (
+              <li key={r.id} className="rounded-[var(--radius-panel)] border border-rule p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <Link href={href(r)} className="min-w-0 font-medium [overflow-wrap:anywhere]">
+                    {primary(r)}
+                  </Link>
+                  <div className="-mt-1.5 -mr-2 flex shrink-0">{actions(r)}</div>
+                </div>
+                <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-2">
+                  {cols.map((c) => (
+                    <div key={c.key} className="flex gap-1">
+                      <dt className="text-ink-3">{c.header}:</dt>
+                      <dd>{c.cell(r)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+function IconAction({ label, href, onClick, children, danger }: { label: string; href?: string; onClick?: () => void; children: React.ReactNode; danger?: boolean }) {
+  const cls = cn(
+    "grid size-9 place-items-center rounded-[var(--radius-control)] transition-colors [&_svg]:size-4",
+    danger ? "text-ink-2 hover:bg-danger-tint hover:text-danger" : "text-ink-2 hover:bg-surface-2 hover:text-ink",
+  );
+  return (
+    <Tooltip content={label}>
+      {href ? (
+        <Link href={href} className={cls} aria-label={label}>
+          {children}
+        </Link>
+      ) : (
+        <button type="button" onClick={onClick} className={cls} aria-label={label}>
+          {children}
+        </button>
+      )}
+    </Tooltip>
+  );
+}
+
+const docTone: Record<DocumentStatus, "neutral" | "warning" | "success" | "danger"> = {
+  Uploaded: "neutral",
+  Analyzing: "warning",
+  Analyzed: "success",
+  Failed: "danger",
+};
+const docLabel: Record<DocumentStatus, string> = { Uploaded: "Not analysed", Analyzing: "Analysing", Analyzed: "Analysed", Failed: "Failed" };
+const formTone: Record<FormStatus, "neutral" | "success"> = { Draft: "neutral", Published: "success" };
+
+function useConfirmDelete() {
+  const del = useDeleteItem();
+  const [target, setTarget] = useState<{ kind: "document" | "form"; id: string; name: string } | null>(null);
+  const dialog = (
+    <ConfirmDialog
+      open={!!target}
+      onOpenChange={(o) => !o && setTarget(null)}
+      title={`Delete this ${target?.kind ?? "item"}?`}
+      description={
+        target?.kind === "document"
+          ? `"${target.name}" will be removed. Forms made from it are kept but lose the link to the original. This can't be undone.`
+          : `"${target?.name}" and its submissions will be removed. This can't be undone.`
+      }
+      confirmLabel={`Delete ${target?.kind ?? ""}`}
+      onConfirm={() => target && del.mutate(target)}
+    />
+  );
+  return { ask: setTarget, dialog };
+}
+
+export function DocumentList() {
+  const hydrated = useHydrated();
+  const docs = useDocuments();
+  const { ask, dialog } = useConfirmDelete();
+  const rows = [...(docs.data ?? [])].sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
+
+  return (
+    <div>
+      <PageHeader
+        title="Documents"
+        description="Everything you have uploaded. Open one to check how it was read and analyse it with AI."
+        actions={
+          <Button asChild className="h-10">
+            <Link href="/documents/new">
+              <FilePlus2 />
+              Upload document
+            </Link>
+          </Button>
+        }
+      />
+      <div className="px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
+        <List
+          rows={rows}
+          loading={!hydrated || docs.isLoading}
+          error={docs.error}
+          onRetry={() => docs.refetch()}
+          search={(d) => d.fileName}
+          primary={(d) => d.fileName}
+          href={(d) => `/documents/${d.id}`}
+          cols={[
+            { key: "status", header: "Status", cell: (d) => <Badge tone={docTone[d.status]}>{docLabel[d.status]}</Badge> },
+            { key: "type", header: "Type", cell: (d) => (d.contentType.includes("pdf") ? "PDF" : "Word"), className: "w-24" },
+            { key: "size", header: "Size", cell: (d) => <span className="tabular">{formatBytes(d.sizeBytes)}</span>, className: "w-24" },
+            { key: "blocks", header: "Blocks", cell: (d) => <span className="tabular">{d.blockCount}</span>, className: "w-24" },
+            { key: "date", header: "Uploaded", cell: (d) => formatDate(d.uploadedAt), className: "w-36" },
+          ]}
+          actions={(d) => (
+            <>
+              {d.latestFormId && (
+                <IconAction label="Open form" href={`/forms/${d.latestFormId}/edit`}>
+                  <SquarePen />
+                </IconAction>
+              )}
+              <IconAction label="Delete document" danger onClick={() => ask({ kind: "document", id: d.id, name: d.fileName })}>
+                <Trash2 />
+              </IconAction>
+            </>
+          )}
+          empty={
+            <EmptyState
+              icon={Files}
+              title="No documents yet"
+              action={
+                <Button asChild>
+                  <Link href="/documents/new">
+                    <FilePlus2 />
+                    Upload document
+                  </Link>
+                </Button>
+              }
+            >
+              Upload a Word or PDF document to turn it into a form.
+            </EmptyState>
+          }
+        />
+      </div>
+      {dialog}
+    </div>
+  );
+}
+
+export function FormList() {
+  const hydrated = useHydrated();
+  const forms = useForms();
+  const { ask, dialog } = useConfirmDelete();
+  const rows = [...(forms.data ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+  return (
+    <div>
+      <PageHeader
+        title="Forms"
+        description="Drafts are waiting for review. Published forms can be filled in."
+        actions={
+          <Button asChild className="h-10">
+            <Link href="/documents/new">
+              <FilePlus2 />
+              Upload document
+            </Link>
+          </Button>
+        }
+      />
+      <div className="px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
+        <List
+          rows={rows}
+          loading={!hydrated || forms.isLoading}
+          error={forms.error}
+          onRetry={() => forms.refetch()}
+          search={(f) => `${f.title} ${f.documentName ?? ""}`}
+          primary={(f) => f.title}
+          href={(f) => (f.status === "Draft" ? `/forms/${f.id}/edit` : `/forms/${f.id}`)}
+          cols={[
+            { key: "status", header: "Status", cell: (f) => <Badge tone={formTone[f.status]}>{f.status}</Badge>, className: "w-28" },
+            { key: "source", header: "Source", cell: (f) => <span className="line-clamp-1 [overflow-wrap:anywhere]">{f.documentName ?? "None"}</span> },
+            { key: "version", header: "Version", cell: (f) => <span className="tabular">v{f.version}</span>, className: "w-20" },
+            { key: "fields", header: "Fields", cell: (f) => <span className="tabular">{f.fieldCount}</span>, className: "w-20" },
+            { key: "updated", header: "Updated", cell: (f) => timeAgo(f.updatedAt), className: "w-32" },
+          ]}
+          actions={(f) => (
+            <>
+              <IconAction label="Preview and fill" href={`/forms/${f.id}`}>
+                <Eye />
+              </IconAction>
+              <IconAction label="Edit form" href={`/forms/${f.id}/edit`}>
+                <SquarePen />
+              </IconAction>
+              <IconAction label="Delete form" danger onClick={() => ask({ kind: "form", id: f.id, name: f.title })}>
+                <Trash2 />
+              </IconAction>
+            </>
+          )}
+          empty={
+            <EmptyState
+              icon={ListChecks}
+              title="No forms yet"
+              action={
+                <Button asChild>
+                  <Link href="/documents/new">
+                    <FilePlus2 />
+                    Upload document
+                  </Link>
+                </Button>
+              }
+            >
+              Forms appear here after you analyse a document with AI.
+            </EmptyState>
+          }
+        />
+      </div>
+      {dialog}
+    </div>
+  );
+}

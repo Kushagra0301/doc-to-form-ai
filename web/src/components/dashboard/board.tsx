@@ -14,6 +14,7 @@ import {
   SquarePen,
   Trash2,
 } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import { api } from "@/lib/api";
 import { useDeleteItem } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -78,13 +79,11 @@ function Column({ column, featuredId }: { column: BoardColumn; featuredId?: stri
             {column.empty}
           </div>
         ) : (
-          items.map((item) =>
-            item.id === featuredId ? (
-              <FeaturedCard key={item.id} item={item} />
-            ) : (
-              <Card key={item.id} item={item} muted={column.muted} />
-            ),
-          )
+          items.map((item, i) => (
+            <Enter key={item.id} index={i}>
+              {item.id === featuredId ? <FeaturedCard item={item} /> : <Card item={item} muted={column.muted} />}
+            </Enter>
+          ))
         )}
       </div>
     </section>
@@ -235,5 +234,20 @@ function CardMenu({ item, inverted }: { item: BoardItem; inverted?: boolean }) {
         onConfirm={() => del.mutate({ kind: item.kind, id: item.id, name: item.title })}
       />
     </>
+  );
+}
+
+// Cards ease in one after another on first load (a short stagger, skipped for reduced motion).
+function Enter({ index, children }: { index: number; children: React.ReactNode }) {
+  const reduce = useReducedMotion();
+  if (reduce) return <>{children}</>;
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1], delay: Math.min(index, 6) * 0.05 }}
+    >
+      {children}
+    </motion.div>
   );
 }

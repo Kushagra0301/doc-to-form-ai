@@ -97,7 +97,10 @@ public static class FormValidator
             data.TryGetValue(field.Id, out var value);
             var empty = IsEmpty(value);
 
-            if (field.Required && empty)
+            // A "none" checklist (exclusion criteria) is answered correctly by ticking nothing,
+            // so an empty value can't count as "missing" for it.
+            var noneChecklist = field.Type == FieldType.Checklist && field.Validation?.ChecklistRule == ChecklistRule.None;
+            if (field.Required && empty && !noneChecklist)
             {
                 issues.Add(new(field.Id, $"{field.Label} is required."));
                 continue;

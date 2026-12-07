@@ -3,11 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 export type Theme = "light" | "dark";
-const KEY = "theme";
-
-// Runs in <head> before the page paints, so the first frame already has the right theme.
-// If the user picked a theme before, use it; otherwise follow the operating system.
-export const themeScript = `(function(){try{var t=localStorage.getItem("${KEY}");if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.classList.toggle("dark",t==="dark")}catch(e){}})()`;
+const KEY = "theme"; // same key as theme-script.ts
 
 const listeners = new Set<() => void>();
 

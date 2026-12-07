@@ -61,6 +61,14 @@ Quiet and fast, exponential ease-out (`cubic-bezier(0.16, 1, 0.3, 1)`), 120-200m
 - Analysis progress steps tick in one by one.
 - Everything respects `prefers-reduced-motion`.
 
+A few motion pieces live in `web/src/components/motion/`, adapted from outside libraries and kept to the tokens above:
+- `theme-toggle.tsx`: the circular reveal theme switch, from Skiper UI (skiper-ui.com, ThemeToggleButton2). The free version asks for credit, which is kept in the file header.
+- `scan-button.tsx`: the Scan Grid Button from Originkit (originkit.dev), used only for "Analyse with AI". It runs its scan while the analysis is in progress.
+- `preloader.tsx`: a short stair preloader in the style of React Bits Pro. It plays once per browser session and never with reduced motion.
+- `segmented.tsx`, `rolling-number.tsx`: tabs with a sliding pill and numbers that roll up in the band, both in the React Bits App UI style.
+
+The sidebar highlight slides between links, and board cards fade in one after another. Nothing loops while idle.
+
 ## States (every screen has all of these)
 
 Empty, loading (skeletons shaped like the real content, not spinners), error (what went wrong plus how to recover), disabled (with a tooltip saying why), saving / saved, keyboard focus (2px `--primary` ring with 2px offset).

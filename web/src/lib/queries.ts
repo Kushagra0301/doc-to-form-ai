@@ -31,3 +31,10 @@ export function useDeleteItem() {
     onError: (e) => toast.error("Couldn't delete", { description: errorText(e) }),
   });
 }
+
+export const useDocument = (id: string) =>
+  useQuery({ queryKey: [...keys.documents, id], queryFn: () => api.getDocument(id) });
+
+export const useForm = (id: string) => useQuery({ queryKey: [...keys.forms, id], queryFn: () => api.getForm(id) });
+
+export { errorText };

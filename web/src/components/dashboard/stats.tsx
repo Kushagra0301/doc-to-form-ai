@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { DocumentSummary, FormSummary } from "@/lib/form-schema";
 import { cn } from "@/lib/utils";
+import { RollingNumber } from "@/components/motion/rolling-number";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -120,17 +121,21 @@ export function Gauge({ value, label }: { value: number; label: string }) {
         })}
       </svg>
       <div className="absolute inset-x-0 bottom-1 text-center">
-        <div className="tabular text-[28px] leading-none font-medium tracking-[-0.03em]">{value}%</div>
+        <div className="text-[28px] leading-none font-medium tracking-[-0.03em]">
+          <RollingNumber value={value} format={(n) => `${n}%`} />
+        </div>
         <div className="mt-2 text-[12px] text-ink-2">{label}</div>
       </div>
     </div>
   );
 }
 
-export function BigNumber({ value, label, href }: { value: React.ReactNode; label: React.ReactNode; href: string }) {
+export function BigNumber({ value, label, href }: { value: number; label: React.ReactNode; href: string }) {
   return (
     <div className="flex min-w-0 flex-col justify-between gap-6">
-      <div className="tabular text-[30px] leading-none font-medium tracking-[-0.03em] sm:text-[34px]">{value}</div>
+      <div className="tabular text-[30px] leading-none font-medium tracking-[-0.03em] sm:text-[34px]">
+        <RollingNumber value={value} />
+      </div>
       <Link href={href} className="group flex items-end justify-between gap-3 text-[12px] leading-snug text-ink-2 hover:text-ink">
         <span>{label}</span>
         <ArrowRight className="size-5 shrink-0 text-ink transition-transform duration-150 group-hover:translate-x-0.5" />
