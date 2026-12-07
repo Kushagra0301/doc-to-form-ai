@@ -57,6 +57,8 @@ export interface TableColumn {
   type: ColumnType;
   required: boolean;
   options?: FieldOption[] | null;
+  /** Read-only ("static") columns in a fixed table: the text shown in each row, in row order. */
+  values?: string[] | null;
 }
 
 export interface FormField {

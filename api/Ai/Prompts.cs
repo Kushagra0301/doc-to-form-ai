@@ -36,8 +36,12 @@ CHOOSING CONTROLS
   with validation.checklistRule: "all" for inclusion criteria (all must be met), "none" for exclusion criteria
   (none may apply), "any" when at least one is needed
 - A table whose rows are fixed (e.g. one row per endpoint, per study visit, per control type) -> table with
-  columns and fixedRows (the first-column labels). Columns the user fills in get an input type; columns that
-  are reference information from the document get type "static".
+  columns and fixedRows (the first-column labels; the rows show them, so don't add a column for them). Columns the user fills in get an input type; columns that
+  are reference information from the document get type "static", with "values" holding that column's cell
+  text for each fixed row, in row order ("" for an empty cell). A schedule or matrix (procedures by visits
+  marked with X) is a table like this: fixedRows = the procedures, one static column per visit with its
+  marks in values. Copy the cells; never summarise a table into static_text. "values" is null for columns
+  the user fills in. A table's sourceRef is the id of the table block it comes from.
 - A table or list the user adds entries to (adverse events, medications, visits that repeat) -> repeating_table
 - Signature, sign-off, investigator approval -> signature (add a date field next to it when a date is implied)
 - Instructions or notes the user must read -> static_text with the text in "content"

@@ -260,8 +260,9 @@ function Control({ field: f, invalid, describedBy }: { field: FormField; invalid
 function TableControl({ field: f, describedBy }: { field: FormField; describedBy?: string }) {
   const { control, register, formState } = useFormContext<FormValues>();
   const { fields: rows, append, remove } = useFieldArray({ control, name: f.id as never });
-  const columns = (f.columns ?? []).filter((c) => c.type !== "static");
   const fixed = f.type === "table";
+  // Read-only columns only have text to show in fixed tables, one value per row.
+  const columns = (f.columns ?? []).filter((c) => fixed || c.type !== "static");
   const rowErrors = formState.errors[f.id] as unknown as Record<number, Record<string, FieldError>> | undefined;
 
   return (
@@ -274,7 +275,7 @@ function TableControl({ field: f, describedBy }: { field: FormField; describedBy
               {columns.map((c) => (
                 <th key={c.id} className="px-3 py-2 font-medium">
                   {c.label}
-                  {!c.required && <span className="ml-1 font-normal text-ink-3">(optional)</span>}
+                  {!c.required && c.type !== "static" && <span className="ml-1 font-normal text-ink-3">(optional)</span>}
                 </th>
               ))}
               {!fixed && <th className="w-12 px-2" aria-label="Remove row" />}
@@ -294,6 +295,12 @@ function TableControl({ field: f, describedBy }: { field: FormField; describedBy
                 <tr key={r.id} className="border-t border-rule align-top">
                   {fixed && <th scope="row" className="max-w-56 px-3 py-2.5 text-left font-normal">{label}</th>}
                   {columns.map((c) => {
+                    if (c.type === "static")
+                      return (
+                        <td key={c.id} className="px-3 py-2.5 text-ink-2">
+                          {c.values?.[i] ?? ""}
+                        </td>
+                      );
                     const err = rowErrors?.[i]?.[c.id];
                     const name = `${f.id}.${i}.${c.id}`;
                     const a11y = { "aria-label": `${c.label}${label ? `, ${label}` : `, row ${i + 1}`}`, "aria-invalid": !!err || undefined };

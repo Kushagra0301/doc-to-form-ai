@@ -125,4 +125,6 @@ public sealed class TableColumn
     public ColumnType Type { get; set; }
     public bool Required { get; set; }
     public List<FieldOption>? Options { get; set; }
+    // Read-only ("static") columns in a fixed table: the text shown in each row, in row order.
+    public List<string>? Values { get; set; }
 }

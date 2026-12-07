@@ -51,6 +51,9 @@ public static partial class FormNormalizer
                     {
                         c.Id = Unique(Slug(string.IsNullOrWhiteSpace(c.Id) ? c.Label : c.Id, $"col_{i + 1}"), usedCols);
                         c.Options = c.Type == ColumnType.Dropdown ? CleanOptions(c.Options) : null;
+                        c.Values = c.Type == ColumnType.Static && field.Type == FieldType.Table
+                            ? FitValues(c.Values, field.FixedRows?.Count ?? 0)
+                            : null;
                         return c;
                     }).ToList();
                 }
@@ -62,6 +65,13 @@ public static partial class FormNormalizer
             }
         }
         return form;
+    }
+
+    // One value per fixed row: trimmed, padded with "" or cut to the row count.
+    private static List<string>? FitValues(List<string>? values, int rows)
+    {
+        if (values == null || values.All(string.IsNullOrWhiteSpace)) return null;
+        return Enumerable.Range(0, rows).Select(i => i < values.Count ? (values[i] ?? "").Trim() : "").ToList();
     }
 
     private static List<FieldOption> CleanOptions(List<FieldOption>? options)

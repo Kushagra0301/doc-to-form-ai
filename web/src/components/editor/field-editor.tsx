@@ -428,10 +428,12 @@ function ColumnsEditor({ field: f, edit }: { field: FormField; edit: (fn: (x: Fo
                 </option>
               ))}
             </NativeSelect>
-            <label className="flex items-center gap-2 text-[12px]">
-              <Switch checked={c.required} onCheckedChange={(v) => editCols((cs) => void (cs[i].required = v))} />
-              Required
-            </label>
+            {c.type !== "static" && (
+              <label className="flex items-center gap-2 text-[12px]">
+                <Switch checked={c.required} onCheckedChange={(v) => editCols((cs) => void (cs[i].required = v))} />
+                Required
+              </label>
+            )}
           </div>
           {c.type === "dropdown" && (
             <Input
@@ -450,6 +452,29 @@ function ColumnsEditor({ field: f, edit }: { field: FormField; edit: (fn: (x: Fo
                 )
               }
             />
+          )}
+          {c.type === "static" && f.type === "table" && (f.fixedRows ?? []).length > 0 && (
+            <fieldset className="space-y-1">
+              <legend className="mb-1 text-[12px] text-ink-2">Text shown in each row</legend>
+              {(f.fixedRows ?? []).map((row, r) => (
+                <label key={r} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-2 text-[12px]">
+                  <span className="truncate text-ink-2" title={row}>
+                    {row}
+                  </span>
+                  <Input
+                    className="h-8 text-[13px]"
+                    value={c.values?.[r] ?? ""}
+                    onChange={(e) =>
+                      editCols((cs) => {
+                        const vals = (cs[i].values ??= []);
+                        while (vals.length < r) vals.push("");
+                        vals[r] = e.target.value;
+                      })
+                    }
+                  />
+                </label>
+              ))}
+            </fieldset>
           )}
         </div>
       ))}

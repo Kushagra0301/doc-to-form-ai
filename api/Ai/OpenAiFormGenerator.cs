@@ -51,7 +51,7 @@ public sealed class OpenAiFormGenerator(HttpClient http, IOptions<OpenAiOptions>
             Description = results[0].Description,
             Sections = results.SelectMany(r => r.Sections).ToList()
         };
-        return FormNormalizer.Normalize(form);
+        return FormNormalizer.Normalize(TableFiller.Fill(form, blocks));
     }
 
     public async Task<FormSection> RegenerateSectionAsync(FormSection current, IReadOnlyList<DocumentBlock> blocks, string? instruction, CancellationToken ct)
@@ -78,6 +78,7 @@ public sealed class OpenAiFormGenerator(HttpClient http, IOptions<OpenAiOptions>
             "form_section", FormJsonSchema.Section(), ct);
 
         section.Id = current.Id;
+        TableFiller.Fill(section, blocks);
         var wrapper = FormNormalizer.Normalize(new FormDefinition { Title = "x", Sections = [section] });
         return wrapper.Sections[0];
     }

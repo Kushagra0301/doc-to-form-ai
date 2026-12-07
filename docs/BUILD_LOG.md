@@ -190,6 +190,18 @@ Put the OpenAI key in `.env` at the root (gitignored) as `OPENAI_API_KEY`, then 
 - Test PDF (2 pages): 5 sections in about 18 s. Gender became a dropdown, date of birth is limited to today, age got min 0 with whole years, the medication list became a repeating table and the visit schedule a table with Screening, Week 4 and Week 12 as fixed rows.
 - "Suggest again with AI" on the PDF's Personal Details section with the instruction "make email required" returned the section in 5 s with email required and nothing else lost.
 
-### Not done yet
+The Word visit matrix (procedures by visits, marked with X) came out as a short summary in a text block, because a `static` table column had no place for the document's cell values. Step 21 fixes this.
 
-The Word visit matrix (procedures by visits, marked with X) came out as a short summary in a text block. A `static` table column has no place for the document's cell values, so the model cannot copy the matrix across. Adding cell values to static columns is the next change for tables.
+## Step 21: Read-only table cells from the document (7 Dec 2026)
+
+A table column of type `static` now has `values`: the text shown in each fixed row, in row order. It is in both schema files, the OpenAI schema and the prompt. The normaliser keeps it only for static columns in fixed tables and pads or cuts it to the number of rows. The form shows static columns as plain text in each row (before, they were hidden), and the field editor has a text box per row for each read-only column. Read-only columns no longer show a "Required" switch.
+
+### Problems and fixes
+
+1. When the model copied the visit matrix itself, it dropped two of the 13 rows and put marks in the wrong visits. A clinical form can't show the wrong schedule, so the server now copies the cells. `TableFiller` runs after the model: for a fixed table whose `sourceRef` is a table block, it takes the rows and the read-only cells from the extracted block. Columns are matched to the header by position when they line up, otherwise by label. A first column that only repeats the row labels is dropped. If the model's rows are not the table's first column, its version is kept.
+2. In 2 of 5 runs the model returned the inclusion and exclusion checklists with no criteria. When a checklist points at a table and has no options, `TableFiller` takes them from the table column whose header matches the checklist's label, without the "1." numbering.
+
+### Check it
+
+- Word sample: the visit matrix comes out as a table with all 13 procedures and 6 visit columns, every mark matching the document (including "X (Count)"). Checked in the form preview and in the editor.
+- "Suggest again with AI" on the eligibility section, told to leave the checklist options empty, came back with 6 inclusion and 6 exclusion criteria taken from the table.
