@@ -205,3 +205,21 @@ A table column of type `static` now has `values`: the text shown in each fixed r
 
 - Word sample: the visit matrix comes out as a table with all 13 procedures and 6 visit columns, every mark matching the document (including "X (Count)"). Checked in the form preview and in the editor.
 - "Suggest again with AI" on the eligibility section, told to leave the checklist options empty, came back with 6 inclusion and 6 exclusion criteria taken from the table.
+
+## Step 22: Backend tests (7 Dec 2026)
+
+Added `tests/DocToForm.Api.Tests` (xUnit) and a `tests` service in `docker-compose.yml`, because `dotnet` can't run on this laptop outside Docker. Run them with `docker compose run --rm tests`. The service has its own build folders, so it doesn't clash with the running API.
+
+89 tests:
+
+- Definition rules: unique ids, options for choices, columns and rows for tables, min above max, broken patterns, date limits, tick counts.
+- Submission rules: required, whole-number ages, email, date of birth not in the future, one day of slack around "today", Indian mobile pattern, lengths, inclusion criteria all ticked, exclusion criteria none ticked (and allowed empty when required), tick counts, custom messages.
+- Normaliser: slugs, duplicate ids, removing settings a type doesn't use, option values, fitting read-only cells to the rows.
+- Table filling: the visit matrix with a dropped row and moved marks, label columns, keeping the model's version when its rows don't match, empty checklists filled from the criteria table.
+- OpenAI schema: walks the whole schema and checks strict mode's rules (every property required, no extra properties, nullable arrays written with anyOf, every `$ref` resolves), and that the field types and validation properties match the C# classes.
+- OpenAI client, with a fake server: strict schema sent, answer normalised, long documents sent in parts and merged, readable errors, refusals, no call without a key, regenerating a section keeps its id and sends only the nearby blocks.
+- Word and PDF extractors, on files the tests build in memory: headings without styles, heading styles, tables, title boxes, list items, content controls, page breaks, fill-in lines, rows with empty cells, pages.
+
+### Problems and fixes
+
+1. The PDF test found a real bug: a table row with two or more filled cells was added twice. The first check called `TryAddRow`, which adds the row, and when that worked the next check called it again. The questionnaire PDF only had rows with one filled cell, so it never showed. Each line now goes to `TryAddRow` once. The questionnaire PDF still gives the same 21 blocks.

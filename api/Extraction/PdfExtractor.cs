@@ -55,10 +55,13 @@ public sealed partial class PdfExtractor
 
                 var isHeading = line.Text.Length <= 120 &&
                                 (line.FontSize >= bodySize + 1.5 || (NumberedHeading().IsMatch(line.Text) && line.Text == line.Text.ToUpperInvariant()));
-                // Table rows: two or more cells separated by wide gaps.
-                if (!isHeading && line.Cells.Count >= 2 && (table == null || !TryAddRow(table, line)))
+                // Table rows: two or more cells separated by wide gaps. Either the next row of the
+                // open table or the first row of a new one. Each line is offered to TryAddRow once,
+                // because a successful TryAddRow has already added the row.
+                if (!isHeading && line.Cells.Count >= 2)
                 {
                     para = null;
+                    if (table != null && TryAddRow(table, line)) continue;
                     var block = new DocumentBlock { Kind = BlockKind.Table, Page = pageNo, Rows = [line.Cells.Select(c => c.Text).ToList()] };
                     blocks.Add(block);
                     table = new OpenTable(block, line.Cells.Select(c => c.Centre).ToList());
@@ -67,7 +70,6 @@ public sealed partial class PdfExtractor
                 // A short line close under a table that lines up with its columns is a row with empty cells.
                 if (!isHeading && table != null && gap < line.FontSize * 2.2 && line.Text.Length <= 80 && TryAddRow(table, line))
                     continue;
-                if (!isHeading && table != null && line.Cells.Count >= 2) continue;
                 table = null;
 
                 if (isHeading)

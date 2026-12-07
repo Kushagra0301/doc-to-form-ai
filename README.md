@@ -51,6 +51,7 @@ web/                 Next.js 16 App Router, TypeScript, Tailwind 4
   src/app/           Pages: dashboard, documents, forms, editor
   src/components/    Editor, form renderer, document view, UI parts
   src/lib/           Schema types, API client, Zod builder, presets
+tests/               xUnit tests for the API
 docs/BUILD_LOG.md    Every step, problem and fix, in order
 DESIGN.md            Visual and interaction rules
 ```
@@ -76,6 +77,14 @@ npm run dev                       # http://localhost:3000
 Check the API with `http://localhost:8080/health`. The tables are created on first start.
 
 After changing `.env`, run `docker compose up -d api` so the container reads it again. `docker compose restart` keeps the old values.
+
+### Tests
+
+```bash
+docker compose run --rm tests
+```
+
+89 xUnit tests in `tests/DocToForm.Api.Tests` cover the definition and submission rules, the normaliser, table and checklist filling, the strict-mode rules of the OpenAI schema, the OpenAI client (with a fake server, so no key or network is needed) and both extractors. The Word and PDF files the extractor tests read are built in memory by the tests.
 
 ### Settings
 

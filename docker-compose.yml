@@ -41,8 +41,28 @@ services:
         condition: service_healthy
     command: dotnet watch run --no-launch-profile --urls http://0.0.0.0:8080
 
+  # Backend tests: docker compose run --rm tests
+  # Own build folders, so they never clash with the running API's.
+  tests:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    profiles: ["test"]
+    working_dir: /repo
+    volumes:
+      - ./api:/repo/api
+      - ./tests:/repo/tests
+      - nuget:/root/.nuget/packages
+      - tests_api_bin:/repo/api/bin
+      - tests_api_obj:/repo/api/obj
+      - tests_bin:/repo/tests/DocToForm.Api.Tests/bin
+      - tests_obj:/repo/tests/DocToForm.Api.Tests/obj
+    command: dotnet test tests/DocToForm.Api.Tests
+
 volumes:
   pgdata:
   nuget:
   api_bin:
   api_obj:
+  tests_api_bin:
+  tests_api_obj:
+  tests_bin:
+  tests_obj:

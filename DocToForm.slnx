@@ -2,4 +2,7 @@
   <Folder Name="/api/">
     <Project Path="api/DocToForm.Api.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DocToForm.Api.Tests/DocToForm.Api.Tests.csproj" />
+  </Folder>
 </Solution>
