@@ -161,3 +161,16 @@ Kushagra asked for "Add question" to offer common questions directly (text, numb
 ### Check it
 
 Created and published a test form ("Rules test"). The API rejected age 34.5, a 2099 birth date, the email "nope" and one tick where two were needed, and accepted good answers. The browser form showed the same errors inline.
+
+## Step 19: PDF tables and fill-in lines (7 Dec 2026)
+
+Checked against the brief ("handle multi-page documents and tables") with a two-page PDF questionnaire printed from Edge: personal details with blanks, Yes/No boxes, a medication table with empty rows, a visit schedule table and a signature line.
+
+### Problems and fixes
+
+1. If a PDF line like "Age: ____ years" comes out as a one-row table plus a stray "____" line, words were grouped into lines by the centre of their boxes, and an underscore's box sits lower than a letter's. `PdfExtractor` now groups words by baseline.
+2. If table rows with empty cells ("Screening", "Week 4") come out as loose paragraphs, a row needs two or more cells to count. Once a table starts, a short line close under it now becomes a row when its cells line up with the table's columns. Cells are matched to the column with the nearest centre, because headers are often centred while the cells under them are not.
+3. A one-row, two-cell "table" where a cell ends with ":" or holds "__" is turned back into a paragraph: it is a form line such as "Name: ____    Date: ____".
+4. Changing a C# file can crash `dotnet watch` hot reload ("An item with the same key has already been added"). The container stops. `docker compose up -d api` starts it again.
+
+Result: 21 blocks over 2 pages. Headings, every question line, the visit table with 4 rows and the medication table header all come out as expected.
