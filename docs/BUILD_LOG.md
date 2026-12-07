@@ -340,3 +340,11 @@ And on the review screen:
 - All six documents rerun on the local API: the survey's rating grid is one dropdown per row, the purchase order's order lines are a repeating table and its approvals are name, signature and date fields, the start date has no lower limit, and the other three forms are unchanged.
 - In the browser: submitting an empty form showed the summary with focus on it, a summary link moved focus to its field, a typed answer came back after a reload with "1 of 3" progress, "Start again" cleared it, and "Mark checked" updated the counter.
 - `next build` and lint pass.
+
+### Deployed and rechecked on the live site
+
+- Render picked up `927f2b8` within a minute. Vercel did not: GitHub showed no Vercel status for the commit at all. I started it by hand from Vercel (Deployments, Create Deployment, `main`), and it was live seconds later. If a push doesn't show up in Vercel, that is the way to start it.
+- All six documents rerun on the live API: the rating grid is one dropdown per row, the order lines are a repeating table, the approvals are name, signature and date fields, the start date has no lower limit, and the three bad files are still refused.
+- The submission checks on the live onboarding form all pass now, including "robot" for gender being refused.
+- On the live site: the empty-submit summary listed 16 linked problems with focus on it, progress read "0 of 16", the editor showed "0 of 8 sections checked", and Publish on a draft with 6 unchecked sections asked first.
+- A browser tab left open from before the deploy kept showing the editor's loading placeholder; a fresh tab loaded at once. Old pages and new code don't mix, so after a deploy a reload is needed.
