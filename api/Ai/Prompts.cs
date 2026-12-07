@@ -1,0 +1,82 @@
+namespace DocToForm.Api.Ai;
+
+public static class Prompts
+{
+    public const string System = """
+You convert business documents (clinical protocols, questionnaires, templates, reports) into data-entry forms.
+You receive the document as numbered blocks. Each block starts with its id in square brackets, e.g. [b12].
+Return a form in the given JSON schema.
+
+THE MOST IMPORTANT RULE
+Understand what a person filling this form would need to capture. Do NOT turn every sentence into a field.
+- Narrative prose (background, rationale, mechanism of action, methodology, statistics explanations) becomes
+  ONE short static_text field per section summarising it in 1-3 sentences, or is left out if it adds nothing.
+- Only information someone must enter, confirm, select or sign becomes an input field.
+
+SECTIONS
+- One section per main heading of the document, in document order. Merge tiny related headings.
+- Section title = the heading without its number. Give a one-line description of what the section captures.
+- sourceRefs = the block ids the section is based on.
+
+CHOOSING CONTROLS
+- Person or organisation name, ID, short code, registry number, title -> text
+- Long free text, description, comments, rationale to write -> textarea (rich_text only if formatting matters)
+- Date or date of birth -> date
+- Age, count, measurement, percentage, dose -> number, with validation.unit set (e.g. "years", "%", "mg", "mL/min/1.73 m2")
+- Gender, a single choice from 4+ known values -> dropdown with options
+- Yes/No or a single choice from 2-3 values -> radio with options
+- Several choices may apply -> checkbox_group with options
+- A single confirmation ("I confirm...") -> checkbox
+- Eligibility, inclusion, exclusion or any list of criteria to verify -> checklist, one option per criterion,
+  with validation.checklistRule: "all" for inclusion criteria (all must be met), "none" for exclusion criteria
+  (none may apply), "any" when at least one is needed
+- A table whose rows are fixed (e.g. one row per endpoint, per study visit, per control type) -> table with
+  columns and fixedRows (the first-column labels). Columns the user fills in get an input type; columns that
+  are reference information from the document get type "static".
+- A table or list the user adds entries to (adverse events, medications, visits that repeat) -> repeating_table
+- Signature, sign-off, investigator approval -> signature (add a date field next to it when a date is implied)
+- Instructions or notes the user must read -> static_text with the text in "content"
+- Checkbox markers like [X] YES / [ ] NO or ☒/☐ in the document mean a choice: use radio with Yes/No options
+  and put the marked value in defaultValue.
+
+FIELD DETAILS
+- ids: short snake_case, unique across the whole form (e.g. "protocol_id", "inclusion_criteria").
+- Option values: snake_case; labels: human readable.
+- label: what the user sees, in plain words. description: help text only when it adds something.
+- When the document states a value (e.g. Protocol ID DAPA-HFpEF-2026-03), put it in defaultValue so the
+  user can confirm it instead of retyping.
+- required: true for identifying information, criteria checklists, signatures and anything the document marks
+  as mandatory ("must", "required", "all must be met"); false otherwise.
+- validation: set min/max from stated ranges (e.g. "aged 40 to 85" -> min 40, max 85), maxLength for codes,
+  pattern only when a format is clear. message = a short error text. Use null for validation when nothing applies.
+- sourceRef: the id of the block the field came from.
+- Every property in the schema must be present; use null when it does not apply.
+""";
+
+    public static string Analyze(string fileName, string blocks, int partIndex, int partCount) =>
+        partCount == 1
+            ? $"""
+Document: {fileName}
+
+{blocks}
+"""
+            : $"""
+Document: {fileName} (part {partIndex + 1} of {partCount}).
+Only create sections for the blocks in this part. Use a form title that describes the whole document.
+
+{blocks}
+""";
+
+    public static string RegenerateSection(string currentSectionJson, string blocks, string? instruction) => $"""
+Regenerate ONE form section from the document blocks below. Return a single section in the given schema.
+Keep the same section id. Field ids may change only when the field itself changes.
+
+Current section:
+{currentSectionJson}
+
+User instruction: {(string.IsNullOrWhiteSpace(instruction) ? "Improve the section: better control choices, labels and validation." : instruction)}
+
+Document blocks:
+{blocks}
+""";
+}

@@ -1,0 +1,117 @@
+using System.Text.Json.Serialization;
+
+namespace DocToForm.Api.Domain;
+
+// The form schema is the contract shared by the AI, the review editor and the form renderer.
+// The AI must return exactly this shape, the editor changes it, and the renderer draws it.
+
+[JsonConverter(typeof(JsonStringEnumConverter<FieldType>))]
+public enum FieldType
+{
+    [JsonStringEnumMemberName("text")] Text,
+    [JsonStringEnumMemberName("textarea")] Textarea,
+    [JsonStringEnumMemberName("rich_text")] RichText,
+    [JsonStringEnumMemberName("number")] Number,
+    [JsonStringEnumMemberName("date")] Date,
+    [JsonStringEnumMemberName("email")] Email,
+    [JsonStringEnumMemberName("phone")] Phone,
+    [JsonStringEnumMemberName("dropdown")] Dropdown,
+    [JsonStringEnumMemberName("radio")] Radio,
+    [JsonStringEnumMemberName("checkbox")] Checkbox,
+    [JsonStringEnumMemberName("checkbox_group")] CheckboxGroup,
+    [JsonStringEnumMemberName("checklist")] Checklist,
+    [JsonStringEnumMemberName("table")] Table,
+    [JsonStringEnumMemberName("repeating_table")] RepeatingTable,
+    [JsonStringEnumMemberName("signature")] Signature,
+    [JsonStringEnumMemberName("static_text")] StaticText
+}
+
+// Column types allowed inside a table. Tables don't nest.
+[JsonConverter(typeof(JsonStringEnumConverter<ColumnType>))]
+public enum ColumnType
+{
+    [JsonStringEnumMemberName("text")] Text,
+    [JsonStringEnumMemberName("textarea")] Textarea,
+    [JsonStringEnumMemberName("number")] Number,
+    [JsonStringEnumMemberName("date")] Date,
+    [JsonStringEnumMemberName("dropdown")] Dropdown,
+    [JsonStringEnumMemberName("checkbox")] Checkbox,
+    [JsonStringEnumMemberName("static")] Static
+}
+
+// How a checklist is judged when the form is submitted.
+// all  = every item must be ticked (inclusion criteria)
+// none = no item may be ticked (exclusion criteria)
+// any  = at least one item must be ticked
+[JsonConverter(typeof(JsonStringEnumConverter<ChecklistRule>))]
+public enum ChecklistRule
+{
+    [JsonStringEnumMemberName("all")] All,
+    [JsonStringEnumMemberName("none")] None,
+    [JsonStringEnumMemberName("any")] Any
+}
+
+public sealed class FormDefinition
+{
+    public string Title { get; set; } = "";
+    public string? Description { get; set; }
+    public List<FormSection> Sections { get; set; } = [];
+}
+
+public sealed class FormSection
+{
+    public string Id { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string? Description { get; set; }
+    public List<FormField> Fields { get; set; } = [];
+    // Ids of the document blocks this section came from, e.g. ["b12", "b13"].
+    public List<string>? SourceRefs { get; set; }
+}
+
+public sealed class FormField
+{
+    public string Id { get; set; } = "";
+    public FieldType Type { get; set; }
+    public string Label { get; set; } = "";
+    public string? Description { get; set; }
+    public bool Required { get; set; }
+    public string? Placeholder { get; set; }
+    public string? DefaultValue { get; set; }
+    // dropdown, radio, checkbox_group, checklist
+    public List<FieldOption>? Options { get; set; }
+    public FieldValidation? Validation { get; set; }
+    // table, repeating_table
+    public List<TableColumn>? Columns { get; set; }
+    // table only: the fixed row labels, e.g. ["Primary", "Key Secondary 1"]
+    public List<string>? FixedRows { get; set; }
+    // static_text only: the text shown to the user
+    public string? Content { get; set; }
+    public string? SourceRef { get; set; }
+}
+
+public sealed class FieldOption
+{
+    public string Value { get; set; } = "";
+    public string Label { get; set; } = "";
+}
+
+public sealed class FieldValidation
+{
+    public double? Min { get; set; }
+    public double? Max { get; set; }
+    public int? MinLength { get; set; }
+    public int? MaxLength { get; set; }
+    public string? Pattern { get; set; }
+    public string? Unit { get; set; }
+    public ChecklistRule? ChecklistRule { get; set; }
+    public string? Message { get; set; }
+}
+
+public sealed class TableColumn
+{
+    public string Id { get; set; } = "";
+    public string Label { get; set; } = "";
+    public ColumnType Type { get; set; }
+    public bool Required { get; set; }
+    public List<FieldOption>? Options { get; set; }
+}

@@ -1,0 +1,152 @@
+// TypeScript mirror of api/Domain/FormSchema.cs.
+// If you change one, change the other: the AI, the editor and the renderer all share this shape.
+
+export const FIELD_TYPES = [
+  "text",
+  "textarea",
+  "rich_text",
+  "number",
+  "date",
+  "email",
+  "phone",
+  "dropdown",
+  "radio",
+  "checkbox",
+  "checkbox_group",
+  "checklist",
+  "table",
+  "repeating_table",
+  "signature",
+  "static_text",
+] as const;
+
+export type FieldType = (typeof FIELD_TYPES)[number];
+
+export const COLUMN_TYPES = ["text", "textarea", "number", "date", "dropdown", "checkbox", "static"] as const;
+export type ColumnType = (typeof COLUMN_TYPES)[number];
+
+export type ChecklistRule = "all" | "none" | "any";
+
+export interface FieldOption {
+  value: string;
+  label: string;
+}
+
+export interface FieldValidation {
+  min?: number | null;
+  max?: number | null;
+  minLength?: number | null;
+  maxLength?: number | null;
+  pattern?: string | null;
+  unit?: string | null;
+  checklistRule?: ChecklistRule | null;
+  message?: string | null;
+}
+
+export interface TableColumn {
+  id: string;
+  label: string;
+  type: ColumnType;
+  required: boolean;
+  options?: FieldOption[] | null;
+}
+
+export interface FormField {
+  id: string;
+  type: FieldType;
+  label: string;
+  description?: string | null;
+  required: boolean;
+  placeholder?: string | null;
+  defaultValue?: string | null;
+  options?: FieldOption[] | null;
+  validation?: FieldValidation | null;
+  columns?: TableColumn[] | null;
+  fixedRows?: string[] | null;
+  content?: string | null;
+  sourceRef?: string | null;
+}
+
+export interface FormSection {
+  id: string;
+  title: string;
+  description?: string | null;
+  fields: FormField[];
+  sourceRefs?: string[] | null;
+}
+
+export interface FormDefinition {
+  title: string;
+  description?: string | null;
+  sections: FormSection[];
+}
+
+export interface ValidationIssue {
+  path: string;
+  message: string;
+}
+
+// ---- Document blocks (api/Extraction/DocumentBlock.cs) ----
+
+export type BlockKind = "heading" | "paragraph" | "list_item" | "table";
+
+export interface DocumentBlock {
+  id: string;
+  kind: BlockKind;
+  level: number;
+  text: string;
+  page: number;
+  rows?: string[][] | null;
+}
+
+// ---- API DTOs (api/Contracts/Dtos.cs) ----
+
+export type DocumentStatus = "Uploaded" | "Analyzing" | "Analyzed" | "Failed";
+export type FormStatus = "Draft" | "Published";
+
+export interface DocumentSummary {
+  id: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  pageCount: number;
+  status: DocumentStatus;
+  error?: string | null;
+  uploadedAt: string;
+  blockCount: number;
+  latestFormId?: string | null;
+}
+
+export interface DocumentDetail extends Omit<DocumentSummary, "blockCount"> {
+  blocks: DocumentBlock[];
+}
+
+export interface FormSummary {
+  id: string;
+  title: string;
+  status: FormStatus;
+  version: number;
+  documentId?: string | null;
+  documentName?: string | null;
+  sectionCount: number;
+  fieldCount: number;
+  updatedAt: string;
+  publishedAt?: string | null;
+}
+
+export interface FormDetail {
+  id: string;
+  title: string;
+  status: FormStatus;
+  version: number;
+  documentId?: string | null;
+  documentName?: string | null;
+  aiModel?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt?: string | null;
+  definition: FormDefinition;
+  issues: ValidationIssue[];
+}
+
+export type SubmissionData = Record<string, unknown>;

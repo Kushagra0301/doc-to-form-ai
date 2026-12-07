@@ -480,3 +480,13 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Local test documents (client files are not committed)
+/samples/
+
+# Private notes for Claude Code (job and interview details)
+HANDOFF.md
+
+# Third-party agent skills installed locally (flagged by scanners, not part of the app)
+.agents/
+skills-lock.json

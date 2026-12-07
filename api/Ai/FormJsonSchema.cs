@@ -1,0 +1,117 @@
+using System.Text.Json.Nodes;
+
+namespace DocToForm.Api.Ai;
+
+// The JSON Schema sent to OpenAI with "strict": true. In strict mode the model can only
+// return JSON that matches this schema exactly, so we never have to repair broken output.
+// Strict mode rules: every property is listed in "required", optional values are written
+// as a type that also allows null, and "additionalProperties" is always false.
+public static class FormJsonSchema
+{
+    public static readonly string[] FieldTypes =
+    [
+        "text", "textarea", "rich_text", "number", "date", "email", "phone",
+        "dropdown", "radio", "checkbox", "checkbox_group", "checklist",
+        "table", "repeating_table", "signature", "static_text"
+    ];
+
+    public static readonly string[] ColumnTypes = ["text", "textarea", "number", "date", "dropdown", "checkbox", "static"];
+
+    private static JsonObject Str() => new() { ["type"] = "string" };
+    private static JsonObject NullableStr() => new() { ["type"] = new JsonArray("string", "null") };
+    private static JsonObject NullableNum() => new() { ["type"] = new JsonArray("number", "null") };
+    private static JsonObject NullableInt() => new() { ["type"] = new JsonArray("integer", "null") };
+
+    private static JsonObject Obj(JsonObject props) => new()
+    {
+        ["type"] = "object",
+        ["additionalProperties"] = false,
+        ["properties"] = props,
+        ["required"] = new JsonArray(props.Select(p => (JsonNode)p.Key).ToArray())
+    };
+
+    private static JsonObject NullableArray(JsonNode items) => new()
+    {
+        ["type"] = new JsonArray("array", "null"),
+        ["items"] = items
+    };
+
+    private static JsonObject Defs() => new()
+    {
+        ["option"] = Obj(new JsonObject
+        {
+            ["value"] = Str(),
+            ["label"] = Str()
+        }),
+        ["column"] = Obj(new JsonObject
+        {
+            ["id"] = Str(),
+            ["label"] = Str(),
+            ["type"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray(ColumnTypes.Select(t => (JsonNode)t).ToArray()) },
+            ["required"] = new JsonObject { ["type"] = "boolean" },
+            ["options"] = NullableArray(new JsonObject { ["$ref"] = "#/$defs/option" })
+        }),
+        ["validation"] = new JsonObject
+        {
+            ["anyOf"] = new JsonArray(
+                Obj(new JsonObject
+                {
+                    ["min"] = NullableNum(),
+                    ["max"] = NullableNum(),
+                    ["minLength"] = NullableInt(),
+                    ["maxLength"] = NullableInt(),
+                    ["pattern"] = NullableStr(),
+                    ["unit"] = NullableStr(),
+                    ["checklistRule"] = new JsonObject { ["type"] = new JsonArray("string", "null"), ["enum"] = new JsonArray("all", "none", "any", null) },
+                    ["message"] = NullableStr()
+                }),
+                new JsonObject { ["type"] = "null" })
+        },
+        ["field"] = Obj(new JsonObject
+        {
+            ["id"] = Str(),
+            ["type"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray(FieldTypes.Select(t => (JsonNode)t).ToArray()) },
+            ["label"] = Str(),
+            ["description"] = NullableStr(),
+            ["required"] = new JsonObject { ["type"] = "boolean" },
+            ["placeholder"] = NullableStr(),
+            ["defaultValue"] = NullableStr(),
+            ["options"] = NullableArray(new JsonObject { ["$ref"] = "#/$defs/option" }),
+            ["validation"] = new JsonObject { ["$ref"] = "#/$defs/validation" },
+            ["columns"] = NullableArray(new JsonObject { ["$ref"] = "#/$defs/column" }),
+            ["fixedRows"] = NullableArray(Str()),
+            ["content"] = NullableStr(),
+            ["sourceRef"] = NullableStr()
+        }),
+        ["section"] = Obj(new JsonObject
+        {
+            ["id"] = Str(),
+            ["title"] = Str(),
+            ["description"] = NullableStr(),
+            ["fields"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["$ref"] = "#/$defs/field" } },
+            ["sourceRefs"] = NullableArray(Str())
+        })
+    };
+
+    // Schema for a whole form.
+    public static JsonObject Form()
+    {
+        var schema = Obj(new JsonObject
+        {
+            ["title"] = Str(),
+            ["description"] = NullableStr(),
+            ["sections"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["$ref"] = "#/$defs/section" } }
+        });
+        schema["$defs"] = Defs();
+        return schema;
+    }
+
+    // Schema for one section, used by "regenerate this section".
+    public static JsonObject Section()
+    {
+        var defs = Defs();
+        var section = (JsonObject)defs["section"]!.DeepClone();
+        section["$defs"] = defs;
+        return section;
+    }
+}

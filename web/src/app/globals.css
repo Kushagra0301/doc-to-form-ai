@@ -1,0 +1,154 @@
+@import "tailwindcss";
+
+/* Design tokens from DESIGN.md. Every colour in the app comes from here. */
+:root {
+  --ground: #f6f5f1;
+  --surface: #ffffff;
+  --surface-2: #efede6;
+  --rule: #dfdcd2;
+  --ink: #17202b;
+  --ink-2: #4a5361;
+  --ink-3: #6b7280;
+  --primary: #0e5e52;
+  --primary-hover: #0a4a41;
+  --primary-tint: #e3efec;
+  --highlight: #fbe38a;
+  --highlight-edge: #e8c547;
+  --danger: #b42318;
+  --danger-tint: #fdecea;
+  --warning: #9a5b00;
+  --warning-tint: #fff4de;
+  --success: #11714a;
+  --success-tint: #e5f4ec;
+  --shell: #17202b;
+  --shell-ink: #c9d1dc;
+  --shell-ink-strong: #ffffff;
+  --shell-hover: #232e3c;
+
+  --shadow-float-value: 0 8px 24px -8px rgb(23 32 43 / 0.18), 0 2px 6px -2px rgb(23 32 43 / 0.08);
+  --ease-out-value: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-rule: var(--rule);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-tint: var(--primary-tint);
+  --color-highlight: var(--highlight);
+  --color-highlight-edge: var(--highlight-edge);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-shell: var(--shell);
+  --color-shell-ink: var(--shell-ink);
+  --color-shell-ink-strong: var(--shell-ink-strong);
+  --color-shell-hover: var(--shell-hover);
+
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+:root {
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --shadow-float: var(--shadow-float-value);
+  --ease-out: var(--ease-out-value);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* Browser surfaces carry the design too (DESIGN.md: Browser surfaces). */
+  ::selection {
+    background: var(--highlight);
+    color: var(--ink);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--primary);
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule) transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The highlighter thread: the one authored moment. */
+@keyframes highlight-in {
+  from {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1px transparent;
+  }
+  to {
+    background-color: var(--highlight);
+    box-shadow: inset 0 0 0 1px var(--highlight-edge);
+  }
+}
+
+.source-highlight {
+  animation: highlight-in 250ms var(--ease-out) forwards;
+  border-radius: 4px;
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.skeleton {
+  background: var(--surface-2);
+  border-radius: 4px;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}

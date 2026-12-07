@@ -1,0 +1,92 @@
+using System.Text.RegularExpressions;
+
+namespace DocToForm.Api.Domain;
+
+// Cleans up a form before it is saved: makes ids safe and unique, removes options or
+// columns from field types that don't use them, and fills in obvious gaps. The AI output
+// and the editor's output both pass through here, so the stored form is always tidy.
+public static partial class FormNormalizer
+{
+    [GeneratedRegex(@"[^a-z0-9]+")]
+    private static partial Regex NonSlug();
+
+    private static readonly HashSet<FieldType> OptionTypes =
+        [FieldType.Dropdown, FieldType.Radio, FieldType.CheckboxGroup, FieldType.Checklist];
+
+    private static readonly HashSet<FieldType> TableTypes = [FieldType.Table, FieldType.RepeatingTable];
+
+    public static string Slug(string s, string fallback)
+    {
+        var slug = NonSlug().Replace(s.ToLowerInvariant(), "_").Trim('_');
+        if (slug.Length > 60) slug = slug[..60].Trim('_');
+        return slug.Length == 0 ? fallback : slug;
+    }
+
+    public static FormDefinition Normalize(FormDefinition form)
+    {
+        form.Title = string.IsNullOrWhiteSpace(form.Title) ? "Untitled form" : form.Title.Trim();
+        var usedSectionIds = new HashSet<string>();
+        var usedFieldIds = new HashSet<string>();
+
+        for (var s = 0; s < form.Sections.Count; s++)
+        {
+            var section = form.Sections[s];
+            section.Id = Unique(Slug(string.IsNullOrWhiteSpace(section.Id) ? section.Title : section.Id, $"section_{s + 1}"), usedSectionIds);
+            section.Title = string.IsNullOrWhiteSpace(section.Title) ? $"Section {s + 1}" : section.Title.Trim();
+
+            for (var f = 0; f < section.Fields.Count; f++)
+            {
+                var field = section.Fields[f];
+                field.Id = Unique(Slug(string.IsNullOrWhiteSpace(field.Id) ? field.Label : field.Id, $"field_{s + 1}_{f + 1}"), usedFieldIds);
+                field.Label = field.Label?.Trim() ?? "";
+
+                if (!OptionTypes.Contains(field.Type)) field.Options = null;
+                else field.Options = CleanOptions(field.Options);
+
+                if (!TableTypes.Contains(field.Type)) field.Columns = null;
+                else
+                {
+                    var usedCols = new HashSet<string>();
+                    field.Columns = (field.Columns ?? []).Select((c, i) =>
+                    {
+                        c.Id = Unique(Slug(string.IsNullOrWhiteSpace(c.Id) ? c.Label : c.Id, $"col_{i + 1}"), usedCols);
+                        c.Options = c.Type == ColumnType.Dropdown ? CleanOptions(c.Options) : null;
+                        return c;
+                    }).ToList();
+                }
+
+                if (field.Type != FieldType.Table) field.FixedRows = null;
+                if (field.Type != FieldType.StaticText) field.Content = null;
+                if (field.Type == FieldType.StaticText) field.Required = false;
+                if (field.Validation != null && IsEmpty(field.Validation)) field.Validation = null;
+            }
+        }
+        return form;
+    }
+
+    private static List<FieldOption> CleanOptions(List<FieldOption>? options)
+    {
+        var used = new HashSet<string>();
+        return (options ?? [])
+            .Where(o => !string.IsNullOrWhiteSpace(o.Label) || !string.IsNullOrWhiteSpace(o.Value))
+            .Select((o, i) =>
+            {
+                var label = string.IsNullOrWhiteSpace(o.Label) ? o.Value : o.Label.Trim();
+                return new FieldOption { Label = label, Value = Unique(Slug(string.IsNullOrWhiteSpace(o.Value) ? label : o.Value, $"option_{i + 1}"), used) };
+            })
+            .ToList();
+    }
+
+    private static bool IsEmpty(FieldValidation v) =>
+        v.Min == null && v.Max == null && v.MinLength == null && v.MaxLength == null &&
+        string.IsNullOrWhiteSpace(v.Pattern) && string.IsNullOrWhiteSpace(v.Unit) &&
+        v.ChecklistRule == null && string.IsNullOrWhiteSpace(v.Message);
+
+    private static string Unique(string id, HashSet<string> used)
+    {
+        var candidate = id;
+        var n = 2;
+        while (!used.Add(candidate)) candidate = $"{id}_{n++}";
+        return candidate;
+    }
+}

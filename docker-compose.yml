@@ -1,0 +1,48 @@
+# Local development: PostgreSQL + the API with hot reload.
+# Start everything with:  docker compose up
+# Secrets (the OpenAI key) come from the .env file next to this one, which is never committed.
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: doctoform
+      POSTGRES_USER: doctoform
+      POSTGRES_PASSWORD: doctoform
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U doctoform -d doctoform"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    working_dir: /src
+    volumes:
+      - ./api:/src
+      - nuget:/root/.nuget/packages
+      - api_bin:/src/bin
+      - api_obj:/src/obj
+    ports:
+      - "8080:8080"
+    environment:
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=db;Port=5432;Database=doctoform;Username=doctoform;Password=doctoform
+      OpenAI__ApiKey: ${OPENAI_API_KEY:-}
+      OpenAI__Model: ${OPENAI_MODEL:-gpt-5-mini}
+      Cors__Origins__0: http://localhost:3000
+    depends_on:
+      db:
+        condition: service_healthy
+    command: dotnet watch run --no-launch-profile --urls http://0.0.0.0:8080
+
+volumes:
+  pgdata:
+  nuget:
+  api_bin:
+  api_obj:
