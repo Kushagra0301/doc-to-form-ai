@@ -30,10 +30,13 @@ public static class FormJsonSchema
         ["required"] = new JsonArray(props.Select(p => (JsonNode)p.Key).ToArray())
     };
 
+    // Written as anyOf rather than type ["array", "null"]: OpenAI rejects the second form
+    // when one nullable array sits inside another (table columns inside a field).
     private static JsonObject NullableArray(JsonNode items) => new()
     {
-        ["type"] = new JsonArray("array", "null"),
-        ["items"] = items
+        ["anyOf"] = new JsonArray(
+            new JsonObject { ["type"] = "array", ["items"] = items },
+            new JsonObject { ["type"] = "null" })
     };
 
     private static JsonObject Defs() => new()

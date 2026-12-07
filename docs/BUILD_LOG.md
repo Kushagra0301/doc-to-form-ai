@@ -174,3 +174,22 @@ Checked against the brief ("handle multi-page documents and tables") with a two-
 4. Changing a C# file can crash `dotnet watch` hot reload ("An item with the same key has already been added"). The container stops. `docker compose up -d api` starts it again.
 
 Result: 21 blocks over 2 pages. Headings, every question line, the visit table with 4 rows and the medication table header all come out as expected.
+
+## Step 20: First real OpenAI run (7 Dec 2026)
+
+Put the OpenAI key in `.env` at the root (gitignored) as `OPENAI_API_KEY`, then `docker compose up -d api` so the container reads it. `docker compose restart api` does not re-read `.env`.
+
+### Problems and fixes
+
+1. If analysis fails with "Invalid schema for response_format 'form_definition'", OpenAI gives no detail. Sending cut-down copies of the schema straight to the API narrowed it down: strict mode rejects `type: ["array", "null"]` when that array sits inside another one written the same way (a table's columns, then each column's dropdown options). `FormJsonSchema.NullableArray` now writes `anyOf: [array, null]`, which OpenAI accepts.
+2. The model put a fixed calendar date (a few days before the run) as the latest allowed signature date. The prompt now says signature dates get "today" and a calendar date only when the document states that exact limit.
+
+### Check it
+
+- Word sample (1 page): 8 sections, 30 fields in about 39 s with gpt-5-mini. Inclusion and exclusion criteria became checklists with "all" and "none" rules, durations and sample size got units and whole numbers, the control choice became a radio, sign-off became signatures with dates limited to today. Every section points back to its source blocks.
+- Test PDF (2 pages): 5 sections in about 18 s. Gender became a dropdown, date of birth is limited to today, age got min 0 with whole years, the medication list became a repeating table and the visit schedule a table with Screening, Week 4 and Week 12 as fixed rows.
+- "Suggest again with AI" on the PDF's Personal Details section with the instruction "make email required" returned the section in 5 s with email required and nothing else lost.
+
+### Not done yet
+
+The Word visit matrix (procedures by visits, marked with X) came out as a short summary in a text block. A `static` table column has no place for the document's cell values, so the model cannot copy the matrix across. Adding cell values to static columns is the next change for tables.

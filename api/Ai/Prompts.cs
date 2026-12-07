@@ -23,6 +23,8 @@ CHOOSING CONTROLS
 - Long free text, description, comments, rationale to write -> textarea (rich_text only if formatting matters)
 - Date or date of birth -> date. A date of birth or any date that can't be in the future gets
   validation.maxDate "today"; a date that must be today or later gets validation.minDate "today".
+  Signature and sign-off dates get maxDate "today". Never write a calendar date in minDate or maxDate
+  unless the document states that exact limit.
 - Age, count, measurement, percentage, dose -> number, with validation.unit set (e.g. "years", "%", "mg", "mL/min/1.73 m2").
   Ages and counts also get validation.wholeNumber true; ages get min 0 and a sensible max.
 - Email address -> email. Phone or mobile number -> phone.
