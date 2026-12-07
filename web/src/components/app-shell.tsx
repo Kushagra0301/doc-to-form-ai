@@ -7,7 +7,8 @@ import { Dialog } from "radix-ui";
 import { motion, useReducedMotion } from "framer-motion";
 import { ThemeToggle } from "@/components/motion/theme-toggle";
 import { openCommandMenu } from "@/components/command-menu";
-import { Files, LayoutDashboard, ListChecks, Menu, Plus, Search, X } from "lucide-react";
+import { Menu, Plus, Search, X } from "lucide-react";
+import { HOME, NAV, UPLOAD } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { useForms as useFormsQuery } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -98,11 +99,10 @@ function Sidebar() {
   const formsQuery = useFormsQuery();
   const drafts = hydrated ? formsQuery.data?.filter((f) => f.status === "Draft").length : undefined;
 
-  const nav = [
-    { href: "/", label: "Dashboard", icon: LayoutDashboard, active: pathname === "/" },
-    { href: "/documents", label: "Documents", icon: Files, active: pathname.startsWith("/documents") && pathname !== "/documents/new" },
-    { href: "/forms", label: "Forms", icon: ListChecks, active: pathname.startsWith("/forms"), count: drafts },
-  ];
+  // Upload has its own button above, so it doesn't also light up Documents.
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname.startsWith(href) && !(href === "/documents" && pathname === UPLOAD.href);
+  const nav = [HOME, ...NAV].map((n) => ({ ...n, active: isActive(n.href), count: n.href === "/forms" ? drafts : undefined }));
 
   return (
     <div className="flex h-full flex-col overflow-y-auto px-4 pt-7 pb-5">
@@ -111,8 +111,8 @@ function Sidebar() {
       </Link>
 
       <Link
-        href="/documents/new"
-        aria-current={pathname === "/documents/new" ? "page" : undefined}
+        href={UPLOAD.href}
+        aria-current={pathname === UPLOAD.href ? "page" : undefined}
         className="mb-3 flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-primary text-[14px] font-medium text-on-primary transition-colors hover:bg-primary-hover"
       >
         <Plus className="size-4" />

@@ -55,7 +55,7 @@ export function UploadDocument() {
   return (
     <div>
       <PageHeader
-        back={{ href: "/", label: "Dashboard" }}
+        back={{ href: "/dashboard", label: "Dashboard" }}
         title="Upload document"
         description="Add a Word or PDF document, such as a protocol, questionnaire or report template. You'll see it before anything is analysed."
       />

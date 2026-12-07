@@ -10,7 +10,9 @@ Visual reference (chosen by Kushagra on 7 Dec 2026): a monochrome CRM dashboard.
 
 The dashboard is a grid of three cards (from the Datara and Plane references): fields drafted by AI with a small published bar, "Waiting for you", and recent activity. Each card has its title top left and a round arrow link top right, 16px corners (`--radius-card`), on `--surface-2` in light and `--ground` in dark.
 
-Keep it simple (Kushagra, 7 Dec 2026: "the ui feels complex"). One primary action per screen, one way to do each thing, and anything rarely needed goes behind "More settings" or a menu. The sidebar holds only Upload document, Search, Dashboard, Documents and Forms. The form editor hides the sidebar and shows two panels, the document and the form, and a question opens for editing where it sits instead of in a separate settings panel.
+Keep it simple (Kushagra, 7 Dec 2026: "the ui feels complex"). One primary action per screen, one way to do each thing, and anything rarely needed goes behind "More settings" or a menu. The sidebar holds only Upload document, Search, Home, Dashboard, Documents and Forms. The form editor hides the sidebar and shows two panels, the document and the form, and a question opens for editing where it sits instead of in a separate settings panel. Its "Go to" menu (top left) reaches every page, so no screen is a dead end.
+
+The home page (`/`) is a short landing page with its own top bar: one heading, one paragraph, Upload document and Open dashboard, a still picture of a protocol paragraph and the form it became joined by the highlighter, and three plain steps. The dashboard lives at `/dashboard`. Every list of pages (sidebar, search, landing page, editor menu) reads `web/src/lib/nav.ts`.
 
 ## Signature move: the highlighter thread
 

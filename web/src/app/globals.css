@@ -195,6 +195,11 @@
   border-radius: 4px;
 }
 
+/* The same wash without the fade, for still pictures such as the landing page preview. */
+.source-highlight-static {
+  background-color: var(--highlight);
+}
+
 @keyframes skeleton-pulse {
   50% {
     opacity: 0.55;
@@ -254,7 +259,10 @@ html.no-preloader .preloader {
   }
 }
 
-/* The form editor takes the whole screen: hide the app sidebar and the phone top bar. */
-body:has([data-focus-mode]) [data-app-chrome] {
+/* The form editor takes the whole screen, and the landing page has its own top bar:
+   both hide the app sidebar and the phone top bar. Next keeps the page you just left in
+   the DOM, hidden with an inline display: none, so a marker inside a hidden page is ignored. */
+body:has([data-focus-mode]:not([style*="display: none"], [style*="display: none"] *)) [data-app-chrome],
+body:has([data-standalone]:not([style*="display: none"], [style*="display: none"] *)) [data-app-chrome] {
   display: none;
 }

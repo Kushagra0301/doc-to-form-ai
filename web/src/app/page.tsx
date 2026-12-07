@@ -1,6 +1,6 @@
-import { Dashboard } from "@/components/dashboard/dashboard";
+import { Landing } from "@/components/landing";
 
-// Home: what's uploaded, what's being analysed, what's waiting for review, what's published.
+// Home: a short introduction with links into the app. The dashboard lives at /dashboard.
 export default function HomePage() {
-  return <Dashboard />;
+  return <Landing />;
 }

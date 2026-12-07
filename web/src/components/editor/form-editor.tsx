@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { GoToMenu } from "@/components/go-to-menu";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -254,11 +255,15 @@ function Editor({
       {/* Top bar */}
       <div className="sticky top-0 z-20 border-b border-rule bg-surface">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6">
-          <Tooltip content="All forms">
-            <Link href="/forms" className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-control)] hover:bg-ink/5" aria-label="Back to all forms">
-              <ArrowLeft className="size-4" />
-            </Link>
-          </Tooltip>
+          {/* The sidebar is hidden here, so this menu is the way to every other page. */}
+          <div className="flex items-center gap-0.5">
+            <GoToMenu onNavigate={() => void saveNow().catch(() => {})} />
+            <Tooltip content="All forms">
+              <Link href="/forms" className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-control)] hover:bg-ink/5" aria-label="Back to all forms">
+                <ArrowLeft className="size-4" />
+              </Link>
+            </Tooltip>
+          </div>
           <div className="min-w-0 flex-1 basis-48">
             <label htmlFor="form-title" className="sr-only">
               Form title

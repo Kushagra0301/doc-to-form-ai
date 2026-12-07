@@ -223,3 +223,21 @@ Added `tests/DocToForm.Api.Tests` (xUnit) and a `tests` service in `docker-compo
 ### Problems and fixes
 
 1. The PDF test found a real bug: a table row with two or more filled cells was added twice. The first check called `TryAddRow`, which adds the row, and when that worked the next check called it again. The questionnaire PDF only had rows with one filled cell, so it never showed. Each line now goes to `TryAddRow` once. The questionnaire PDF still gives the same 21 blocks.
+
+## Step 23: Landing page and navigation everywhere (7 Dec 2026)
+
+Kushagra asked for navigation to every page from everywhere and a small landing page at home.
+
+- `/` is now a landing page: what the tool does, Upload document and Open dashboard, a still picture of a protocol paragraph next to the form made from it with the highlighter between them, and three steps. It has its own top bar (links, theme switch, Upload document; a menu on phones) and a footer with every page.
+- The dashboard moved to `/dashboard`. The not-found page and the upload page's back link point there.
+- One list of pages in `web/src/lib/nav.ts`, read by the sidebar (which gains Home), the search menu (Ctrl K), the landing page and the editor.
+- The form editor hides the sidebar, so it gets a "Go to" menu next to the back arrow with every page and Search. It saves the form before leaving.
+
+### Problems and fixes
+
+1. If the sidebar is missing after leaving the landing page or the editor, Next 16 with Cache Components keeps the page you left in the DOM, hidden with an inline `display: none !important`, so it can come back instantly. The CSS rule that hides the sidebar (`body:has([data-focus-mode])`) still matched the hidden page. It now ignores markers inside a hidden page. This was already wrong when leaving the editor before this step.
+2. `npx prettier` with no config in the project rewrapped whole files at 80 columns. Those files were restored and only the real edits applied. New files are formatted at 140 columns to match the rest.
+
+### Check it
+
+Checked in the browser: the landing page in dark and light, at desktop and phone width with no sideways scroll; its phone menu; Open dashboard shows the sidebar with Dashboard active; Home in the sidebar hides it again; the editor's Go to menu lists every page and opening Documents brings the sidebar back with Documents active. `next build` passes, with `/` and `/dashboard` prerendered.

@@ -11,7 +11,7 @@ export default function NotFound() {
       className="py-28"
       action={
         <Button asChild variant="secondary">
-          <Link href="/">Go to dashboard</Link>
+          <Link href="/dashboard">Go to dashboard</Link>
         </Button>
       }
     >
