@@ -253,3 +253,8 @@ html.no-preloader .preloader {
     display: none;
   }
 }
+
+/* The form editor takes the whole screen: hide the app sidebar and the phone top bar. */
+body:has([data-focus-mode]) [data-app-chrome] {
+  display: none;
+}

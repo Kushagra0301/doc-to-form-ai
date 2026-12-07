@@ -8,7 +8,9 @@ Operate. People in clinical operations, QA and business teams turn long document
 
 Visual reference (chosen by Kushagra on 7 Dec 2026): a monochrome CRM dashboard. White sidebar with grouped nav, an olive-cream band holding the toolbar and the key numbers, and a board of bordered cards below. Light and dark themes, switched from the sidebar; the first visit follows the operating system.
 
-The dashboard (changed on 7 Dec 2026, after two more references: the Datara finance dashboard and Plane's dashboards) is a grid of cards instead of the band and board. Each card has its title top left and a round arrow link top right. Cards sit on `--surface-2` in light and `--ground` in dark, with 16px corners (`--radius-card`). The layout is 12 columns on wide screens, 2 on tablets and 1 on phones.
+The dashboard is a grid of three cards (from the Datara and Plane references): fields drafted by AI with a small published bar, "Waiting for you", and recent activity. Each card has its title top left and a round arrow link top right, 16px corners (`--radius-card`), on `--surface-2` in light and `--ground` in dark.
+
+Keep it simple (Kushagra, 7 Dec 2026: "the ui feels complex"). One primary action per screen, one way to do each thing, and anything rarely needed goes behind "More settings" or a menu. The sidebar holds only Upload document, Search, Dashboard, Documents and Forms. The form editor hides the sidebar and shows two panels, the document and the form, and a question opens for editing where it sits instead of in a separate settings panel.
 
 ## Signature move: the highlighter thread
 

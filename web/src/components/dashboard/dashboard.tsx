@@ -6,23 +6,14 @@ import { useDocuments, useForms } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { PublishMeter, WeekChart } from "./stats";
-import { ActivityWidget, HeroWidget, PipelineWidget, ReviewWidget, Widget } from "./widgets";
+import { ActivityWidget, HeroWidget, ReviewWidget } from "./widgets";
 
-// Card grid. On wide screens (12 columns):
-//   hero (8)            | activity (4, two rows)
-//   week (4) | meter (4) |
-//   waiting for you (8) | pipeline (4)
-// Two columns on tablets, one on phones. Activity comes last in the DOM so the
-// narrow layouts read hero, charts, queue, pipeline, activity; wide screens place
-// every card by row and column.
+// Three cards. Wide screens: the hero and the queue on the left, activity on the right.
+// Tablets and phones stack them in that order.
 const AREA = {
-  hero: "md:col-span-2 xl:col-span-8 xl:col-start-1 xl:row-start-1",
-  activity: "md:col-span-1 xl:col-span-4 xl:col-start-9 xl:row-span-2 xl:row-start-1",
-  week: "xl:col-span-4 xl:col-start-1 xl:row-start-2",
-  meter: "xl:col-span-4 xl:col-start-5 xl:row-start-2",
-  review: "md:col-span-2 xl:col-span-8 xl:col-start-1 xl:row-start-3",
-  pipeline: "md:col-span-1 xl:col-span-4 xl:col-start-9 xl:row-start-3",
+  hero: "xl:col-span-8 xl:col-start-1 xl:row-start-1",
+  review: "xl:col-span-8 xl:col-start-1 xl:row-start-2",
+  activity: "xl:col-span-4 xl:col-start-9 xl:row-span-2 xl:row-start-1",
 };
 
 const today = () => new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
@@ -67,29 +58,19 @@ export function Dashboard() {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12 xl:gap-5">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:gap-5">
           {loading ? (
             <>
-              <Skeleton className={cn(AREA.hero, "h-[240px]")} />
-              <Skeleton className={cn(AREA.week, "h-[260px]")} />
-              <Skeleton className={cn(AREA.meter, "h-[260px]")} />
+              <Skeleton className={cn(AREA.hero, "h-[260px]")} />
               <Skeleton className={cn(AREA.review, "h-[280px]")} />
-              <Skeleton className={cn(AREA.pipeline, "h-[280px]")} />
-              <Skeleton className={cn(AREA.activity, "h-[300px] xl:h-auto")} />
+              <Skeleton className={cn(AREA.activity, "h-[320px] xl:h-auto")} />
             </>
           ) : (
             <>
               <div className={AREA.hero}>
-                <HeroWidget fields={fields} forms={f.length} documents={d.length} />
+                <HeroWidget fields={fields} forms={f.length} documents={d.length} published={published} />
               </div>
-              <Widget title="This week" href="/documents" linkLabel="Open all documents" className={AREA.week}>
-                <WeekChart docs={d} forms={f} />
-              </Widget>
-              <Widget title="Forms published" href="/forms" linkLabel="Open all forms" className={AREA.meter}>
-                <PublishMeter published={published} total={f.length} />
-              </Widget>
               <ReviewWidget docs={d} forms={f} className={AREA.review} />
-              <PipelineWidget docs={d} forms={f} className={AREA.pipeline} />
               <ActivityWidget docs={d} forms={f} className={AREA.activity} />
             </>
           )}

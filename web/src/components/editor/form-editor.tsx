@@ -4,9 +4,8 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Dialog } from "radix-ui";
 import { toast } from "sonner";
-import { ArrowLeft, Check, CircleAlert, Eye, FileQuestion, Loader2, Redo2, Send, Undo2, X } from "lucide-react";
+import { ArrowLeft, Check, CircleAlert, Eye, FileQuestion, Loader2, Redo2, Send, Undo2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { errorText, keys, useForm } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -18,17 +17,16 @@ import { Badge, EmptyState, Skeleton, Tooltip } from "@/components/ui/misc";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
 import { DocumentBlocks } from "@/components/documents/document-blocks";
 import { Outline } from "./outline";
-import { SettingsPanel } from "./field-settings";
 import { RegenerateDialog } from "./regenerate-dialog";
 import { Segmented } from "@/components/motion/segmented";
 
 type SaveState = "saved" | "dirty" | "saving" | "error";
 
-// True on screens wide enough for all three panels side by side.
+// True on screens wide enough for the document and the form side by side.
 function useWide() {
   const [wide, setWide] = useState(false);
   useEffect(() => {
-    const mq = matchMedia("(min-width: 1280px)");
+    const mq = matchMedia("(min-width: 1024px)");
     const on = () => setWide(mq.matches);
     on();
     mq.addEventListener("change", on);
@@ -99,7 +97,6 @@ function Editor({
   const [publishing, setPublishing] = useState(false);
   const [regen, setRegen] = useState<FormSection | null>(null);
   const [tab, setTab] = useState<"document" | "form">("form");
-  const [sheet, setSheet] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
   const savedRevision = useRef(0);
 
@@ -218,27 +215,17 @@ function Editor({
     setFlash(null);
     select(sel);
     if (!sel) return;
-    if (!wide) setSheet(true);
+    if (!wide) setTab("form");
     requestAnimationFrame(() => {
-      const row = document.querySelector(sel.kind === "field" ? `[data-field-row="${sel.fieldId}"]` : `[aria-label="${CSS.escape(def.sections.find((s) => s.id === sel.sectionId)?.title ?? "")}"]`);
+      const row = document.querySelector(sel.kind === "field" ? `[data-field-row="${sel.fieldId}"]` : `[data-section="${sel.sectionId}"]`);
       row?.scrollIntoView({ block: "nearest" });
     });
   }
 
   function showSource(ref: string) {
     setFlash(ref);
-    if (!wide) {
-      setSheet(false);
-      setTab("document");
-    }
+    if (!wide) setTab("document");
   }
-
-  // On small screens, picking a field opens its settings in a sheet.
-  const prevSel = useRef(selection);
-  useEffect(() => {
-    if (!wide && selection && selection !== prevSel.current) setSheet(true);
-    prevSel.current = selection;
-  }, [selection, wide]);
 
   // ---- publish ----
   async function publish() {
@@ -262,9 +249,10 @@ function Editor({
   const blocks = doc.data?.blocks ?? [];
 
   return (
-    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col lg:h-dvh lg:min-h-0">
+    // data-focus-mode hides the app sidebar and top bar (see globals.css), so the editor gets the whole screen.
+    <div data-focus-mode className="flex min-h-dvh flex-col lg:h-dvh lg:min-h-0">
       {/* Top bar */}
-      <div className="sticky top-14 z-20 border-b border-rule bg-band lg:top-0">
+      <div className="sticky top-0 z-20 border-b border-rule bg-surface">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6">
           <Tooltip content="All forms">
             <Link href="/forms" className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-control)] hover:bg-ink/5" aria-label="Back to all forms">
@@ -344,9 +332,9 @@ function Editor({
       </div>
 
       {/* Panels */}
-      <div className={cn("min-h-0 flex-1", wide && "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_360px]")}>
+      <div className={cn("min-h-0 flex-1", wide && "grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)]")}>
         {(wide || tab === "document") && (
-          <section aria-label="Original document" className="min-h-0 overflow-y-auto border-rule bg-surface-2/50 xl:border-r">
+          <section aria-label="Original document" className="min-h-0 overflow-y-auto border-rule bg-surface-2/60 lg:border-r">
             <div ref={docPanel} className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
               <div className="rounded-[var(--radius-panel)] border border-rule bg-surface px-5 py-6 sm:pr-8 sm:pl-12">
                 {!documentId ? (
@@ -371,38 +359,14 @@ function Editor({
         )}
 
         {(wide || tab === "form") && (
-          <section aria-label="Form structure" className="min-h-0 overflow-y-auto xl:border-r xl:border-rule">
+          <section aria-label="Form" className="min-h-0 overflow-y-auto">
             <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
-              <Outline issues={issues} onRegenerate={setRegen} />
+              <Outline issues={issues} onRegenerate={setRegen} onShowSource={showSource} />
             </div>
           </section>
         )}
 
-        {wide && (
-          <aside aria-label="Settings" className="min-h-0 overflow-y-auto">
-            <SettingsPanel issues={issues} onShowSource={showSource} />
-          </aside>
-        )}
       </div>
-
-      {/* Settings sheet on small screens */}
-      {!wide && (
-        <Dialog.Root open={sheet && !!selection} onOpenChange={setSheet}>
-          <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-40 bg-black/30 data-[state=open]:animate-[fade-in_150ms_ease-out]" />
-            <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-[16px] border-t border-rule bg-surface pb-6 shadow-[var(--shadow-float)] sm:inset-x-auto sm:top-0 sm:right-0 sm:bottom-0 sm:max-h-none sm:w-[400px] sm:rounded-none sm:border-t-0 sm:border-l">
-              <div className="sticky top-0 z-10 flex items-center justify-between border-b border-rule bg-surface px-5 py-3">
-                <Dialog.Title className="text-[15px] font-medium">Settings</Dialog.Title>
-                <Dialog.Close className="grid size-9 place-items-center rounded-[var(--radius-control)] hover:bg-surface-2" aria-label="Close settings">
-                  <X className="size-4" />
-                </Dialog.Close>
-              </div>
-              <Dialog.Description className="sr-only">Change the selected field or section.</Dialog.Description>
-              <SettingsPanel issues={issues} onShowSource={showSource} />
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
-      )}
 
       <RegenerateDialog formId={formId} section={regen} onClose={() => setRegen(null)} saveFirst={saveNow} />
     </div>
@@ -431,13 +395,7 @@ function SaveLabel({ state, published }: { state: SaveState; published: boolean 
 }
 
 function IssuesMenu({ issues, onPick }: { issues: ValidationIssue[]; onPick: (path: string) => void }) {
-  if (issues.length === 0)
-    return (
-      <span className="hidden h-9 items-center gap-1.5 px-2 text-[13px] text-success md:flex">
-        <Check className="size-4" />
-        No problems
-      </span>
-    );
+  if (issues.length === 0) return null;
   return (
     <Menu>
       <MenuTrigger asChild>
@@ -462,19 +420,18 @@ function IssuesMenu({ issues, onPick }: { issues: ValidationIssue[]; onPick: (pa
 
 function EditorSkeleton() {
   return (
-    <div>
-      <div className="bg-band px-6 py-4">
+    <div data-focus-mode>
+      <div className="border-b border-rule px-6 py-4">
         <Skeleton className="h-7 w-80 max-w-full" />
         <Skeleton className="mt-2 h-4 w-40" />
       </div>
-      <div className="grid gap-6 p-6 xl:grid-cols-[1fr_1fr_360px]">
+      <div className="grid gap-6 p-6 lg:grid-cols-[5fr_7fr]">
         <Skeleton className="h-[60vh] rounded-[var(--radius-panel)]" />
         <div className="space-y-3">
           {Array.from({ length: 4 }, (_, i) => (
             <Skeleton key={i} className="h-32 rounded-[var(--radius-panel)]" />
           ))}
         </div>
-        <Skeleton className="hidden h-[60vh] rounded-[var(--radius-panel)] xl:block" />
       </div>
     </div>
   );

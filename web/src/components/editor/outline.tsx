@@ -19,29 +19,35 @@ import { newField, newSection, uniqueId, useEditor } from "@/lib/editor-store";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
-import { IconBtn } from "./field-settings";
+import { FieldEditor, IconBtn } from "./field-editor";
 
-// Middle panel: the form's sections and fields, in order.
-export function Outline({ issues, onRegenerate }: { issues: ValidationIssue[]; onRegenerate: (section: FormSection) => void }) {
+// The form itself: sections and their fields, in order. Selecting a field opens its settings in place.
+export function Outline({
+  issues,
+  onRegenerate,
+  onShowSource,
+}: {
+  issues: ValidationIssue[];
+  onRegenerate: (section: FormSection) => void;
+  onShowSource: (ref: string) => void;
+}) {
   const def = useEditor((s) => s.definition)!;
   const update = useEditor((s) => s.update);
   const select = useEditor((s) => s.select);
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1.5">
-        <label htmlFor="form-desc" className="text-[12px] text-ink-2">
-          Form description
-        </label>
-        <textarea
-          id="form-desc"
-          rows={2}
-          value={def.description ?? ""}
-          onChange={(e) => update((d) => void (d.description = e.target.value || null))}
-          placeholder="What this form is for, in one or two sentences"
-          className="w-full resize-none rounded-[var(--radius-control)] border border-transparent bg-transparent px-2 py-1.5 text-[14px] text-ink-2 placeholder:text-ink-3 hover:border-rule focus:border-ink focus:outline-none"
-        />
-      </div>
+      <label htmlFor="form-desc" className="sr-only">
+        Form description
+      </label>
+      <textarea
+        id="form-desc"
+        rows={2}
+        value={def.description ?? ""}
+        onChange={(e) => update((d) => void (d.description = e.target.value || null))}
+        placeholder="Add a short description of what this form is for"
+        className="w-full resize-none rounded-[var(--radius-control)] border border-transparent bg-transparent px-2 py-1.5 text-[14px] leading-relaxed text-ink-2 placeholder:text-ink-3 hover:border-rule focus:border-ink focus:outline-none"
+      />
 
       {def.sections.map((s, i) => (
         <SectionCard
@@ -51,6 +57,7 @@ export function Outline({ issues, onRegenerate }: { issues: ValidationIssue[]; o
           count={def.sections.length}
           issues={issues.filter((x) => x.path.startsWith(`sections[${i}]`))}
           onRegenerate={() => onRegenerate(s)}
+          onShowSource={onShowSource}
         />
       ))}
 
@@ -76,19 +83,20 @@ function SectionCard({
   count,
   issues,
   onRegenerate,
+  onShowSource,
 }: {
   section: FormSection;
   index: number;
   count: number;
   issues: ValidationIssue[];
   onRegenerate: () => void;
+  onShowSource: (ref: string) => void;
 }) {
   const def = useEditor((st) => st.definition)!;
   const update = useEditor((st) => st.update);
   const select = useEditor((st) => st.select);
-  const selection = useEditor((st) => st.selection);
+  const selected = useEditor((st) => st.selection?.kind === "section" && st.selection.sectionId === s.id);
   const [open, setOpen] = useState(true);
-  const selected = selection?.kind === "section" && selection.sectionId === s.id;
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -116,48 +124,77 @@ function SectionCard({
     select({ kind: "field", sectionId: s.id, fieldId: f.id });
   }
 
-  const sectionIssue = issues.some((x) => !x.path.includes(".fields["));
+  const sectionIssues = issues.filter((x) => !x.path.includes(".fields["));
 
   return (
-    <section className={cn("rounded-[var(--radius-panel)] border bg-surface", selected ? "border-ink" : "border-rule")} aria-label={s.title}>
-      <header className="flex items-center gap-1 py-2 pr-2 pl-1">
-        <IconBtn label={open ? "Collapse section" : "Expand section"} onClick={() => setOpen((o) => !o)}>
+    <section
+      className={cn("rounded-[var(--radius-panel)] border bg-surface", selected ? "border-ink" : "border-rule")}
+      aria-label={s.title || "Untitled section"}
+      data-section={s.id}
+    >
+      <header className="flex items-start gap-1 py-2.5 pr-2 pl-1">
+        <IconBtn label={open ? "Collapse section" : "Expand section"} onClick={() => setOpen((o) => !o)} className="mt-0.5">
           <ChevronDown className={cn("transition-transform", !open && "-rotate-90")} />
         </IconBtn>
-        <button
-          type="button"
-          onClick={() => select({ kind: "section", sectionId: s.id })}
-          className="min-w-0 flex-1 rounded-md px-1 py-1 text-left"
-        >
-          <span className="block truncate text-[15px] font-medium">{s.title || "Untitled section"}</span>
-          <span className="block text-[12px] text-ink-3">
-            {s.fields.length} field{s.fields.length === 1 ? "" : "s"}
-            {sectionIssue && <span className="ml-2 text-danger">needs attention</span>}
-          </span>
-        </button>
-        <Button variant="ghost" size="sm" className="hidden px-2 sm:inline-flex" onClick={onRegenerate} title="Ask AI to suggest this section again">
-          <Sparkles />
-          Regenerate
-        </Button>
+        <div className="min-w-0 flex-1">
+          <label htmlFor={`${s.id}-title`} className="sr-only">
+            Section title
+          </label>
+          <input
+            id={`${s.id}-title`}
+            value={s.title}
+            placeholder="Untitled section"
+            onFocus={() => select({ kind: "section", sectionId: s.id })}
+            onChange={(e) => editSection((sec) => void (sec.title = e.target.value))}
+            className="w-full truncate rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[16px] font-medium tracking-[-0.01em] placeholder:text-ink-3 hover:border-rule focus:border-ink focus:outline-none"
+          />
+          {selected || s.description ? (
+            <>
+              <label htmlFor={`${s.id}-desc`} className="sr-only">
+                Section description
+              </label>
+              <textarea
+                id={`${s.id}-desc`}
+                rows={1}
+                value={s.description ?? ""}
+                placeholder="Add a description (optional)"
+                onFocus={() => select({ kind: "section", sectionId: s.id })}
+                onChange={(e) => editSection((sec) => void (sec.description = e.target.value || null))}
+                className="field-sizing-content w-full resize-none rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-[13px] text-ink-2 placeholder:text-ink-3 hover:border-rule focus:border-ink focus:outline-none"
+              />
+            </>
+          ) : (
+            <p className="px-1.5 text-[12px] text-ink-3">
+              {s.fields.length} {s.fields.length === 1 ? "question" : "questions"}
+            </p>
+          )}
+          {sectionIssues.map((x) => (
+            <p key={x.message} className="mt-1 flex items-center gap-1.5 px-1.5 text-[12px] text-danger">
+              <CircleAlert className="size-3.5" />
+              {x.message}
+            </p>
+          ))}
+        </div>
         <Menu>
           <MenuTrigger
-            aria-label="Section actions"
-            className="grid size-8 shrink-0 place-items-center rounded-[var(--radius-control)] text-ink-2 hover:bg-surface-2 hover:text-ink"
+            aria-label={`Actions for section ${s.title || "Untitled section"}`}
+            className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[var(--radius-control)] text-ink-2 hover:bg-surface-2 hover:text-ink"
           >
             <EllipsisVertical className="size-4" />
           </MenuTrigger>
           <MenuContent>
-            <MenuItem className="sm:hidden" onSelect={onRegenerate}>
+            <MenuItem onSelect={onRegenerate}>
               <Sparkles />
-              Regenerate with AI
+              Suggest again with AI
             </MenuItem>
+            <MenuSeparator />
             <MenuItem disabled={index === 0} onSelect={() => update((d) => void d.sections.splice(index - 1, 0, d.sections.splice(index, 1)[0]))}>
               <ArrowUp />
-              Move section up
+              Move up
             </MenuItem>
             <MenuItem disabled={index === count - 1} onSelect={() => update((d) => void d.sections.splice(index + 1, 0, d.sections.splice(index, 1)[0]))}>
               <ArrowDown />
-              Move section down
+              Move down
             </MenuItem>
             <MenuSeparator />
             <MenuItem
@@ -186,7 +223,8 @@ function SectionCard({
                     sectionId={s.id}
                     index={fi}
                     count={s.fields.length}
-                    hasIssue={issues.some((x) => x.path.startsWith(`sections[${index}].fields[${fi}]`))}
+                    issues={issues.filter((x) => x.path.startsWith(`sections[${index}].fields[${fi}]`))}
+                    onShowSource={onShowSource}
                     onMove={(to) => editSection((sec) => void (sec.fields = arrayMove(sec.fields, fi, to)))}
                     onDuplicate={() => {
                       const copy = { ...structuredClone(f), id: uniqueId(def, f.id), label: `${f.label} (copy)` };
@@ -195,14 +233,14 @@ function SectionCard({
                     }}
                     onDelete={() => {
                       editSection((sec) => void sec.fields.splice(fi, 1));
-                      select({ kind: "section", sectionId: s.id });
+                      select(null);
                     }}
                   />
                 ))}
               </ul>
             </SortableContext>
           </DndContext>
-          {s.fields.length === 0 && <p className="px-3 py-4 text-center text-[13px] text-ink-3">No fields in this section yet.</p>}
+          {s.fields.length === 0 && <p className="px-3 py-4 text-center text-[13px] text-ink-3">No questions in this section yet.</p>}
           <AddFieldMenu onAdd={addField} />
         </div>
       )}
@@ -215,7 +253,8 @@ function FieldRow({
   sectionId,
   index,
   count,
-  hasIssue,
+  issues,
+  onShowSource,
   onMove,
   onDuplicate,
   onDelete,
@@ -224,7 +263,8 @@ function FieldRow({
   sectionId: string;
   index: number;
   count: number;
-  hasIssue: boolean;
+  issues: ValidationIssue[];
+  onShowSource: (ref: string) => void;
   onMove: (to: number) => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -234,6 +274,7 @@ function FieldRow({
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: f.id });
   const info = CONTROLS[f.type];
   const Icon = info.icon;
+  const title = f.type === "static_text" ? f.content || "Text block" : f.label || "Untitled question";
 
   return (
     <li
@@ -241,53 +282,67 @@ function FieldRow({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       data-field-row={f.id}
       className={cn(
-        "group flex items-center gap-1 rounded-[var(--radius-control)] pr-1 transition-colors",
-        selected ? "bg-surface-2" : "hover:bg-surface-2/70",
+        "group rounded-[var(--radius-control)] transition-colors",
+        selected ? "bg-surface-2 ring-1 ring-rule-strong" : "hover:bg-surface-2/70",
         isDragging && "relative z-10 bg-surface shadow-[var(--shadow-float)]",
       )}
     >
-      <button
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
-        aria-label={`Drag to reorder ${f.label}. Or use the move buttons.`}
-        className="grid h-10 w-6 shrink-0 cursor-grab place-items-center text-ink-3 hover:text-ink active:cursor-grabbing"
-      >
-        <GripVertical className="size-4" />
-      </button>
-      <button
-        type="button"
-        onClick={() => select({ kind: "field", sectionId, fieldId: f.id })}
-        aria-current={selected || undefined}
-        className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left"
-      >
-        <Icon className="size-4 shrink-0 text-ink-2" />
-        <span className="min-w-0 flex-1">
-          <span className={cn("block truncate text-[14px]", f.type === "static_text" && "text-ink-2 italic")}>
-            {f.type === "static_text" ? f.content || "Static text" : f.label || "Untitled field"}
-            {f.required && <span className="ml-1 text-ink-3" aria-label="required">*</span>}
+      <div className="flex items-center gap-1 pr-1">
+        <button
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={`Drag to reorder ${title}. Or use Move up and Move down in its menu.`}
+          className="grid h-10 w-6 shrink-0 cursor-grab place-items-center text-ink-3 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing"
+        >
+          <GripVertical className="size-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => select(selected ? null : { kind: "field", sectionId, fieldId: f.id })}
+          aria-expanded={selected}
+          className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left"
+        >
+          <span title={info.label} className="grid size-7 shrink-0 place-items-center rounded-md border border-rule text-ink-2">
+            <Icon className="size-3.5" />
+            <span className="sr-only">{info.label}:</span>
           </span>
-          <span className="block text-[11px] text-ink-3">
-            {info.label}
-            {f.sourceRef && <span className="ml-1.5 font-mono">· {f.sourceRef}</span>}
-          </span>
-        </span>
-        {hasIssue && <CircleAlert className="size-4 shrink-0 text-danger" aria-label="Has a problem" />}
-      </button>
-      <div className={cn("flex shrink-0 items-center opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100", selected && "opacity-100")}>
-        <IconBtn label="Move up" disabled={index === 0} onClick={() => onMove(index - 1)}>
-          <ArrowUp />
-        </IconBtn>
-        <IconBtn label="Move down" disabled={index === count - 1} onClick={() => onMove(index + 1)}>
-          <ArrowDown />
-        </IconBtn>
-        <IconBtn label="Duplicate field" className="hidden sm:grid" onClick={onDuplicate}>
-          <Copy />
-        </IconBtn>
-        <IconBtn label="Delete field" danger onClick={onDelete}>
-          <Trash2 />
-        </IconBtn>
+          <span className={cn("min-w-0 flex-1 truncate text-[14px]", f.type === "static_text" && "text-ink-2 italic")}>{title}</span>
+          {f.required && <span className="shrink-0 text-[11px] text-ink-3">Required</span>}
+          {issues.length > 0 && <CircleAlert className="size-4 shrink-0 text-danger" aria-label="Has a problem" />}
+        </button>
+        <Menu>
+          <MenuTrigger
+            aria-label={`Actions for ${title}`}
+            className={cn(
+              "grid size-8 shrink-0 place-items-center rounded-[var(--radius-control)] text-ink-2 opacity-0 transition-opacity hover:bg-surface hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100",
+              selected && "opacity-100",
+            )}
+          >
+            <EllipsisVertical className="size-4" />
+          </MenuTrigger>
+          <MenuContent>
+            <MenuItem disabled={index === 0} onSelect={() => onMove(index - 1)}>
+              <ArrowUp />
+              Move up
+            </MenuItem>
+            <MenuItem disabled={index === count - 1} onSelect={() => onMove(index + 1)}>
+              <ArrowDown />
+              Move down
+            </MenuItem>
+            <MenuItem onSelect={onDuplicate}>
+              <Copy />
+              Duplicate
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem danger onSelect={onDelete}>
+              <Trash2 />
+              Delete
+            </MenuItem>
+          </MenuContent>
+        </Menu>
       </div>
+      {selected && <FieldEditor key={f.id} field={f} issues={issues} onShowSource={onShowSource} onDone={() => select(null)} />}
     </li>
   );
 }
@@ -298,7 +353,7 @@ function AddFieldMenu({ onAdd }: { onAdd: (t: FieldType) => void }) {
       <MenuTrigger asChild>
         <Button variant="ghost" size="sm" className="mt-1 w-full justify-start text-ink-2">
           <Plus />
-          Add field
+          Add question
         </Button>
       </MenuTrigger>
       <MenuContent align="start" className="max-h-[60vh] w-60 overflow-y-auto">

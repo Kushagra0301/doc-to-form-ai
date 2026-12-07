@@ -129,3 +129,17 @@ Kushagra sent two new references (the Datara finance dashboard and Plane's dashb
 - `board.tsx` is deleted. The board's search, sort, filters and delete are still available from Ctrl+K and the Documents and Forms lists.
 
 Checked at 1440px, tablet and phone, in light and dark. No horizontal scroll, no console errors, and `next build` passes.
+
+## Step 17: Simpler app and form builder (7 Dec 2026)
+
+Kushagra said the UI and the form builder felt complex. What made them complex, and what changed:
+
+- The builder showed four columns at once (app sidebar, document, outline, settings), so every label was cut off. The editor now hides the app sidebar (`data-focus-mode` on the page, a `:has()` rule in `globals.css`) and shows two panels: the document and the form.
+- The settings column is gone. Clicking a question opens it in place (`editor/field-editor.tsx`) with the question, answer type, help text and Required. Choices, columns and rows show when the type needs them. Example text, default answer and validation sit behind "More settings".
+- Field rows showed a drag handle, type, block ID and four buttons. Now they show the type icon, the question and "Required". The handle and a menu (Move up, Move down, Duplicate, Delete) appear on hover or focus. Move up and Move down in the menu stay the non-drag way to reorder.
+- Section titles and descriptions are edited in place. Regenerate is in the section menu as "Suggest again with AI".
+- Words changed from builder terms to plain ones: "question" instead of "field", "answer type" instead of "control type", "choices" instead of "options".
+- The sidebar lost Recent forms and Recent documents, which repeated the dashboard. Upload document is now its main button.
+- The dashboard went from six cards to three. The week chart and pipeline card are removed, and the published meter is a small bar inside the first card.
+
+Checked at 1280px and on a phone, in dark and light. No horizontal scroll, and `next build` passes.

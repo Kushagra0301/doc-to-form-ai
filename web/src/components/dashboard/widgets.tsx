@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, FileText, Plus, Send, Sparkles, SquarePen } from "lucide-react";
+import { ArrowUpRight, Plus, Send, Sparkles, SquarePen } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { DocumentSummary, FormSummary } from "@/lib/form-schema";
 import { cn, timeAgo } from "@/lib/utils";
@@ -47,7 +47,7 @@ export function Widget({
 }
 
 // Big number card, the "Total portfolio value" of this app.
-export function HeroWidget({ fields, forms, documents }: { fields: number; forms: number; documents: number }) {
+export function HeroWidget({ fields, forms, documents, published }: { fields: number; forms: number; documents: number; published: number }) {
   return (
     <section
       aria-label="Fields drafted by AI"
@@ -61,20 +61,52 @@ export function HeroWidget({ fields, forms, documents }: { fields: number; forms
         <p className="mt-3 text-[13px] text-ink-2">
           Across {forms} {forms === 1 ? "form" : "forms"} made from {documents} {documents === 1 ? "document" : "documents"}.
         </p>
+        <PublishBar published={published} total={forms} />
       </div>
-      <div className="relative z-10 mt-6 flex flex-wrap gap-2">
+      {/* On wide screens the sidebar already has Upload document. */}
+      <div className="relative z-10 mt-6 lg:hidden">
         <Button asChild>
           <Link href="/documents/new">
             <Plus />
             Upload document
           </Link>
         </Button>
-        <Button asChild variant="secondary">
-          <Link href="/forms">See all forms</Link>
-        </Button>
       </div>
       <HeroArt />
     </section>
+  );
+}
+
+// Share of forms published: solid segments for published, hatched for drafts.
+function PublishBar({ published, total }: { published: number; total: number }) {
+  const reduce = useReducedMotion();
+  const segments = 20;
+  const filled = total ? Math.round((published / total) * segments) : 0;
+  return (
+    <div className="mt-5 max-w-xs">
+      <div
+        role="meter"
+        aria-label="Forms published"
+        aria-valuemin={0}
+        aria-valuemax={total || 1}
+        aria-valuenow={published}
+        aria-valuetext={`${published} of ${total} forms published`}
+        className="flex h-3 gap-[3px]"
+      >
+        {Array.from({ length: segments }, (_, i) => (
+          <motion.span
+            key={i}
+            className={cn("flex-1 rounded-[2px]", i < filled ? "bg-ink" : "hatch")}
+            initial={reduce ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.3, delay: reduce ? 0 : i * 0.02 }}
+          />
+        ))}
+      </div>
+      <p className="mt-2 text-[12px] text-ink-2 tabular">
+        {published} of {total} {total === 1 ? "form" : "forms"} published
+      </p>
+    </div>
   );
 }
 
@@ -259,45 +291,6 @@ export function ReviewWidget({ docs, forms, className }: { docs: DocumentSummary
           ))}
         </ul>
       )}
-    </Widget>
-  );
-}
-
-// Where every document and form sits, from upload to published.
-export function PipelineWidget({ docs, forms, className }: { docs: DocumentSummary[]; forms: FormSummary[]; className?: string }) {
-  const reduce = useReducedMotion();
-  const stages = [
-    { label: "Uploaded", value: docs.filter((d) => d.status === "Uploaded" || d.status === "Failed").length, style: "border border-rule-strong" },
-    { label: "Analysing", value: docs.filter((d) => d.status === "Analyzing").length, style: "hatch" },
-    { label: "In review", value: forms.filter((f) => f.status === "Draft").length, style: "bg-ink/40" },
-    { label: "Published", value: forms.filter((f) => f.status === "Published").length, style: "bg-ink" },
-  ];
-  const max = Math.max(1, ...stages.map((s) => s.value));
-
-  return (
-    <Widget title="Pipeline" href="/documents" linkLabel="Open all documents" className={className}>
-      <ul className="space-y-4">
-        {stages.map((s, i) => (
-          <li key={s.label}>
-            <div className="flex items-baseline justify-between text-[13px]">
-              <span className="text-ink-2">{s.label}</span>
-              <span className="font-medium tabular">{s.value}</span>
-            </div>
-            <div className="mt-1.5 h-3 rounded-full bg-surface-2">
-              <motion.div
-                className={cn("h-full rounded-full", s.style)}
-                initial={reduce ? false : { width: 0 }}
-                animate={{ width: s.value ? `${Math.max(6, (s.value / max) * 100)}%` : 0 }}
-                transition={{ duration: 0.6, delay: i * 0.06, ease: [0.16, 1, 0.3, 1] }}
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-5 flex items-center gap-2 text-[12px] text-ink-2">
-        <FileText className="size-3.5" />
-        {docs.length} {docs.length === 1 ? "document" : "documents"}, {forms.length} {forms.length === 1 ? "form" : "forms"}
-      </p>
     </Widget>
   );
 }
