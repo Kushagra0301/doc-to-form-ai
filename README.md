@@ -74,7 +74,7 @@ npm install
 npm run dev                       # http://localhost:3000
 ```
 
-Check the API with `http://localhost:8080/health`. The tables are created on first start.
+Check the API with `http://localhost:8080/health`. The API applies database migrations when it starts.
 
 After changing `.env`, run `docker compose up -d api` so the container reads it again. `docker compose restart` keeps the old values.
 
@@ -85,6 +85,16 @@ docker compose run --rm tests
 ```
 
 89 xUnit tests in `tests/DocToForm.Api.Tests` cover the definition and submission rules, the normaliser, table and checklist filling, the strict-mode rules of the OpenAI schema, the OpenAI client (with a fake server, so no key or network is needed) and both extractors. The Word and PDF files the extractor tests read are built in memory by the tests.
+
+### Database changes
+
+The schema is managed with EF Core migrations in `api/Data/Migrations`, applied when the API starts. To add one after changing an entity or `AppDbContext`:
+
+```bash
+docker compose run --rm -w /repo/api tests sh -c "dotnet tool restore && dotnet ef migrations add <Name> -o Data/Migrations"
+```
+
+On Git Bash for Windows, put `MSYS_NO_PATHCONV=1` in front so `/repo/api` isn't turned into a Windows path. A database made before migrations existed (its tables are there but nothing is recorded) gets the first migration marked as applied, so its data is kept.
 
 ### Settings
 
@@ -133,7 +143,6 @@ docker compose run --rm tests
 - **No sign-in or access control yet.** Anyone who can reach the app can see every document and form. See the next steps below.
 - Scanned PDFs (images of text) are not supported, because there is no OCR. The PDF extractor reads text positions, so unusual layouts can still split or merge lines.
 - Files are stored in the database as bytes, which is fine for a demo but not for large volumes.
-- The database tables are created on startup (`EnsureCreated`), not through migrations.
 - Analysis takes about 20 to 50 seconds per document with `gpt-5-mini`. The Word sample used about 11,600 tokens, the PDF about 4,800.
 
 ## Next steps

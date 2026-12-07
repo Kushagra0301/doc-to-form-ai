@@ -241,3 +241,22 @@ Kushagra asked for navigation to every page from everywhere and a small landing 
 ### Check it
 
 Checked in the browser: the landing page in dark and light, at desktop and phone width with no sideways scroll; its phone menu; Open dashboard shows the sidebar with Dashboard active; Home in the sidebar hides it again; the editor's Go to menu lists every page and opening Documents brings the sidebar back with Documents active. `next build` passes, with `/` and `/dashboard` prerendered.
+
+## Step 24: EF Core migrations (7 Dec 2026)
+
+The API used `EnsureCreated`, which can make the tables once but never change them. It now uses EF Core migrations.
+
+- Added `Microsoft.EntityFrameworkCore.Design` 10.0.15 (the same version as EF Core in the API) and `dotnet-ef` 10.0.15 as a local tool (`api/dotnet-tools.json`).
+- Created `InitialCreate` in `api/Data/Migrations` from the current model. The `tests` compose service runs `dotnet ef`, because `dotnet` can't run on this laptop outside Docker and it keeps its own build folders.
+- `Data/DatabaseSetup.cs` runs on startup: it brings older databases into line (below), then `MigrateAsync`, with the same retries as before.
+
+### Problems and fixes
+
+1. The local database was made by `EnsureCreated`: it has the tables but no migration history, so `Migrate` tries to create `documents` again and stops with "relation already exists". `DatabaseSetup` now checks: if no migration is recorded and the `documents` table exists, it creates the history table and records `InitialCreate` as applied, so the existing data stays. A new database (Neon in production) gets the normal migration.
+2. The first version of that check asked `IHistoryRepository.ExistsAsync`, which always returns true on PostgreSQL (Npgsql says so in its docs), so the check did nothing and `Migrate` failed. Nothing was lost: the failed migration ran in a transaction, and a backup had been taken first. The check now asks for the applied migrations instead, which also handles the empty history table that failed run left behind.
+
+### Check it
+
+- Took a `pg_dump` backup first. After the change the local database has the `InitialCreate` row in its history and still has its 5 documents, 13 forms and 3 submissions. A second restart reports "No migrations were applied".
+- Built a fresh database from the migration with `dotnet ef database update` and compared `pg_dump --schema-only` of both: identical apart from the random `estrict` token pg_dump adds.
+- The 89 tests still pass.

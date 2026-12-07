@@ -65,24 +65,11 @@ app.MapControllers();
 app.MapHealthChecks("/health");
 app.MapGet("/", () => Results.Ok(new { name = "DocToForm API", health = "/health" }));
 
-// Create the tables on startup. Retries because the database container can take a few
-// seconds to accept connections after `docker compose up`.
+// Apply EF Core migrations on startup (see Data/DatabaseSetup.cs).
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    for (var attempt = 1; ; attempt++)
-    {
-        try
-        {
-            await db.Database.EnsureCreatedAsync();
-            break;
-        }
-        catch (Exception ex) when (attempt < 10)
-        {
-            app.Logger.LogWarning("Database not ready (attempt {Attempt}): {Message}", attempt, ex.Message);
-            await Task.Delay(TimeSpan.FromSeconds(3));
-        }
-    }
+    await DatabaseSetup.MigrateAsync(db, app.Logger);
 }
 
 app.Run();
