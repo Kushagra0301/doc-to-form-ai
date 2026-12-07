@@ -287,3 +287,16 @@ estrict` token pg_dump adds.
 - A preflight from the Vercel origin gets `Access-Control-Allow-Origin` back.
 - On the live site: uploaded the DAPA-HFpEF protocol (29 blocks, 8 headings, 6 tables), ran the AI analysis, and got a draft form saved in Neon.
 - `/api/keep-alive` gives 401 without the secret.
+
+## Step 27: One phone top bar everywhere (7 Dec 2026)
+
+On a phone the landing page had its menu button on the right and opened a small dropdown, while every other page had it on the left with the theme switch on the right and opened the sidebar drawer.
+
+- `app-shell.tsx`: the menu button with its drawer, and the search button, are now `MobileNav` and `SearchButton`, exported.
+- `landing.tsx`: below `lg` the top bar uses those two, in the same order and at the same height and padding as the app's bar: menu, name, search, theme. The inline links and the Upload button show from `lg` up, the same width at which the app's sidebar appears.
+
+### Check it
+
+- At 375 px, the landing, dashboard, forms, upload and form pages all show the same bar, and the landing menu opens the same drawer with Home marked as current.
+- The form editor keeps its own bar (menu, back arrow, title), with the menu still on the left.
+- The desktop landing page looks as before. `next build` passes.

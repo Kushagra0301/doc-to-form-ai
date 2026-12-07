@@ -16,8 +16,6 @@ import { useTheme } from "@/lib/theme";
 
 // The app frame: a white sidebar on the left (a drawer on small screens), the page on the right.
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-
   return (
     <div className="flex min-h-dvh">
       <a
@@ -33,43 +31,58 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar for phones and tablets */}
         <header data-app-chrome className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-rule bg-surface/95 px-4 backdrop-blur-sm lg:hidden">
-          <Dialog.Root open={open} onOpenChange={setOpen}>
-            <Dialog.Trigger className="-ml-2 grid size-9 place-items-center rounded-[var(--radius-control)] hover:bg-surface-2">
-              <Menu className="size-5" />
-              <span className="sr-only">Open menu</span>
-            </Dialog.Trigger>
-            <Dialog.Portal>
-              <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 data-[state=open]:animate-[fade-in_150ms_ease-out]" />
-              <Dialog.Content
-                // Close the drawer when a link inside it is clicked.
-                onClick={(e) => (e.target as HTMLElement).closest("a") && setOpen(false)}
-                className="fixed inset-y-0 left-0 z-50 w-[min(18rem,85vw)] border-r border-rule bg-surface shadow-[var(--shadow-float)] data-[state=open]:animate-[slide-in_200ms_var(--ease-out)]">
-                <Dialog.Title className="sr-only">Menu</Dialog.Title>
-                <Dialog.Close className="absolute top-5 right-3 grid size-8 place-items-center rounded-[var(--radius-control)] text-ink-2 hover:bg-surface-2">
-                  <X className="size-4" />
-                  <span className="sr-only">Close menu</span>
-                </Dialog.Close>
-                <SidebarWithFallback />
-              </Dialog.Content>
-            </Dialog.Portal>
-          </Dialog.Root>
+          <MobileNav />
           <Link href="/" className="text-[17px] font-semibold tracking-[-0.03em]">
             Doc-to-Form
           </Link>
-          <button
-            type="button"
-            onClick={openCommandMenu}
-            className="ml-auto grid size-9 place-items-center rounded-[var(--radius-control)] hover:bg-surface-2"
-            aria-label="Search (Ctrl+K)"
-          >
-            <Search className="size-[18px]" />
-          </button>
+          <SearchButton className="ml-auto" />
           <ThemeToggle />
         </header>
 
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">{children}</main>
       </div>
     </div>
+  );
+}
+
+// The phone menu button and the drawer it opens. The landing page uses it too, so the
+// top bar looks and works the same on every page.
+export function MobileNav() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger className="-ml-2 grid size-9 place-items-center rounded-[var(--radius-control)] hover:bg-surface-2">
+        <Menu className="size-5" />
+        <span className="sr-only">Open menu</span>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 data-[state=open]:animate-[fade-in_150ms_ease-out]" />
+        <Dialog.Content
+          // Close the drawer when a link inside it is clicked.
+          onClick={(e) => (e.target as HTMLElement).closest("a") && setOpen(false)}
+          className="fixed inset-y-0 left-0 z-50 w-[min(18rem,85vw)] border-r border-rule bg-surface shadow-[var(--shadow-float)] data-[state=open]:animate-[slide-in_200ms_var(--ease-out)]">
+          <Dialog.Title className="sr-only">Menu</Dialog.Title>
+          <Dialog.Close className="absolute top-5 right-3 grid size-8 place-items-center rounded-[var(--radius-control)] text-ink-2 hover:bg-surface-2">
+            <X className="size-4" />
+            <span className="sr-only">Close menu</span>
+          </Dialog.Close>
+          <SidebarWithFallback />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+export function SearchButton({ className }: { className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={openCommandMenu}
+      className={cn("grid size-9 place-items-center rounded-[var(--radius-control)] hover:bg-surface-2", className)}
+      aria-label="Search (Ctrl+K)"
+    >
+      <Search className="size-[18px]" />
+    </button>
   );
 }
 

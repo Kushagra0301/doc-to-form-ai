@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, Check, ChevronDown, FileUp, Highlighter, Menu as MenuIcon, Send } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, FileUp, Highlighter, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
+import { MobileNav, SearchButton } from "@/components/app-shell";
 import { ThemeToggle } from "@/components/motion/theme-toggle";
 import { NAV, UPLOAD } from "@/lib/nav";
 
@@ -76,13 +76,17 @@ export function Landing() {
 }
 
 function TopBar() {
+  // Below lg this matches the app's phone bar exactly: menu, name, search, theme.
   return (
-    <header className="sticky top-0 z-30 border-b border-rule bg-ground/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-2 px-5 sm:px-8">
-        <Link href="/" className="mr-4 text-[18px] font-semibold tracking-[-0.03em]">
+    <header className="sticky top-0 z-30 border-b border-rule bg-surface/95 backdrop-blur-sm lg:bg-ground/95">
+      <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-4 lg:h-16 lg:px-8">
+        <div className="lg:hidden">
+          <MobileNav />
+        </div>
+        <Link href="/" className="text-[17px] font-semibold tracking-[-0.03em] lg:mr-4 lg:text-[18px]">
           Doc-to-Form
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
           {NAV.map((n) => (
             <Link
               key={n.href}
@@ -93,35 +97,12 @@ function TopBar() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-2">
+        <SearchButton className="ml-auto lg:hidden" />
+        <div className="flex items-center gap-2 lg:ml-auto">
           <ThemeToggle />
-          <Button asChild className="hidden sm:inline-flex">
+          <Button asChild className="hidden lg:inline-flex">
             <Link href={UPLOAD.href}>Upload document</Link>
           </Button>
-          {/* On phones the links sit in a menu. */}
-          <Menu>
-            <MenuTrigger className="grid size-9 place-items-center rounded-[var(--radius-control)] hover:bg-surface-2 md:hidden">
-              <MenuIcon className="size-5" />
-              <span className="sr-only">Open menu</span>
-            </MenuTrigger>
-            <MenuContent className="min-w-52">
-              {NAV.map((n) => (
-                <MenuItem key={n.href} asChild>
-                  <Link href={n.href}>
-                    <n.icon />
-                    {n.label}
-                  </Link>
-                </MenuItem>
-              ))}
-              <MenuSeparator />
-              <MenuItem asChild>
-                <Link href={UPLOAD.href}>
-                  <UPLOAD.icon />
-                  {UPLOAD.label}
-                </Link>
-              </MenuItem>
-            </MenuContent>
-          </Menu>
         </div>
       </div>
     </header>
