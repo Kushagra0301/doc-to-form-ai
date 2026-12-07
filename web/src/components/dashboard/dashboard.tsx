@@ -19,7 +19,7 @@ import {
   MenuTrigger,
 } from "@/components/ui/menu";
 import { Board, type BoardColumn, type BoardItem } from "./board";
-import { BigNumber, Gauge, WeekChart } from "./stats";
+import { BigNumber, PublishMeter, WeekChart } from "./stats";
 
 type Sort = "newest" | "oldest" | "name";
 type Source = "word" | "pdf" | "none";
@@ -128,7 +128,6 @@ export function Dashboard() {
   const published = f.filter((x) => x.status === "Published").length;
   const drafts = f.length - published;
   const fields = f.reduce((n, x) => n + x.fieldCount, 0);
-  const publishedPct = f.length ? Math.round((published / f.length) * 100) : 0;
 
   return (
     <div>
@@ -237,7 +236,7 @@ export function Dashboard() {
                   <WeekChart docs={docs.data ?? []} forms={f} />
                 </div>
                 <div className="col-span-2 md:col-span-1">
-                  <Gauge value={publishedPct} label="Forms published" />
+                  <PublishMeter published={published} total={f.length} />
                 </div>
                 <BigNumber value={drafts} label={<>Forms waiting<br />for review</>} href="/forms" />
                 <BigNumber value={fields} label={<>Fields suggested<br />by AI</>} href="/forms" />

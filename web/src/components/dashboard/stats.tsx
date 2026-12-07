@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { DocumentSummary, FormSummary } from "@/lib/form-schema";
 import { cn } from "@/lib/utils";
+import { motion, useReducedMotion } from "framer-motion";
 import { RollingNumber } from "@/components/motion/rolling-number";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -94,39 +95,56 @@ export function WeekChart({ docs, forms }: { docs: DocumentSummary[]; forms: For
 }
 
 // Semicircle of ticks; the first `value`% of them are dark.
-export function Gauge({ value, label }: { value: number; label: string }) {
-  const ticks = 46;
-  const filled = Math.round((value / 100) * ticks);
-  const cx = 110;
-  const cy = 104;
+// Share of forms published, as a row of segments: solid for published,
+// hatched for drafts, the same pairing as the week chart.
+export function PublishMeter({ published, total }: { published: number; total: number }) {
+  const reduce = useReducedMotion();
+  const segments = 24;
+  const pct = total ? Math.round((published / total) * 100) : 0;
+  const filled = total ? Math.round((published / total) * segments) : 0;
+  const drafts = total - published;
   return (
-    <div className="relative mx-auto w-full max-w-[220px]">
-      <svg viewBox="0 0 220 112" className="w-full" aria-hidden>
-        {Array.from({ length: ticks }, (_, i) => {
-          const a = Math.PI - (i / (ticks - 1)) * Math.PI;
-          const inner = 76;
-          const outer = i % 5 === 0 ? 102 : 96;
-          return (
-            <line
-              key={i}
-              x1={cx + inner * Math.cos(a)}
-              y1={cy - inner * Math.sin(a)}
-              x2={cx + outer * Math.cos(a)}
-              y2={cy - outer * Math.sin(a)}
-              stroke={i < filled ? "var(--ink)" : "var(--rule-strong)"}
-              strokeWidth={1.6}
-              strokeLinecap="round"
-            />
-          );
-        })}
-      </svg>
-      <div className="absolute inset-x-0 bottom-1 text-center">
-        <div className="text-[28px] leading-none font-medium tracking-[-0.03em]">
-          <RollingNumber value={value} format={(n) => `${n}%`} />
-        </div>
-        <div className="mt-2 text-[12px] text-ink-2">{label}</div>
+    <figure className="min-w-0">
+      <div className="flex items-baseline justify-between gap-3">
+        <figcaption className="text-[13px] font-medium">Forms published</figcaption>
+        <span className="text-[12px] text-ink-2 tabular">
+          {published} of {total}
+        </span>
       </div>
-    </div>
+      <div className="mt-3 text-[40px] leading-none font-medium tracking-[-0.03em]">
+        <RollingNumber value={pct} format={(n) => `${n}%`} />
+      </div>
+      <div
+        role="meter"
+        aria-label="Forms published"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-valuetext={`${published} of ${total} forms published`}
+        className="mt-4 flex h-9 gap-[3px]"
+      >
+        {Array.from({ length: segments }, (_, i) => (
+          <motion.span
+            key={i}
+            className={cn("flex-1 rounded-[3px]", i < filled ? "bg-ink" : "hatch")}
+            initial={reduce ? false : { scaleY: 0.25, opacity: 0 }}
+            animate={{ scaleY: 1, opacity: 1 }}
+            transition={{ duration: 0.4, delay: reduce ? 0 : i * 0.02, ease: [0.16, 1, 0.3, 1] }}
+            style={{ originY: 1 }}
+          />
+        ))}
+      </div>
+      <div className="mt-3 flex gap-4 text-[12px] text-ink-2">
+        <span className="flex items-center gap-1.5">
+          <span className="size-2.5 rounded-[2px] bg-ink" aria-hidden />
+          Published {published}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="hatch size-2.5 rounded-[2px]" aria-hidden />
+          Drafts {drafts}
+        </span>
+      </div>
+    </figure>
   );
 }
 
