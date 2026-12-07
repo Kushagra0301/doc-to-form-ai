@@ -66,7 +66,8 @@ Kushagra picked a monochrome CRM dashboard as the visual reference. The app keep
 ### Responsive behaviour
 
 - 1280px and up: sidebar, four board columns side by side.
-- 768 to 1279px: drawer menu, two board columns, the band in two rows.
+- 1024 to 1279px: sidebar, two board columns, the band in two rows.
+- 768 to 1023px: drawer menu instead of the sidebar, two board columns.
 - Under 768px: the board scrolls sideways one column at a time (scroll snap), with the next column peeking in.
 
 ### Problems and fixes
