@@ -31,8 +31,8 @@ function Row({ label, htmlFor, hint, children, className }: { label: string; htm
 
 const num = (v: string) => (v.trim() === "" || Number.isNaN(Number(v)) ? null : Number(v));
 
-// Opens in place under the selected field. The everyday settings come first;
-// example text, default value and validation wait behind "More settings".
+// Opens in place under the selected field. The everyday settings come first, then every rule
+// that applies to this answer type. Example text and a default answer wait behind "More settings".
 export function FieldEditor({
   field: f,
   issues,
@@ -80,8 +80,9 @@ export function FieldEditor({
     });
   }
 
-  const hasValidation = info.hasRange || info.hasLength || info.hasPattern || info.hasChecklistRule;
-  const hasMore = info.hasPlaceholder || (!info.isStatic && !info.hasColumns && f.type !== "signature") || hasValidation;
+  const hasRules = info.hasRange || info.hasLength || info.hasPattern || info.hasChecklistRule || info.hasDateRange || info.hasSelectionCount;
+  const hasMore = info.hasPlaceholder || (!info.isStatic && !info.hasColumns && f.type !== "signature");
+  const v = f.validation ?? {};
 
   return (
     <div className="space-y-4 px-3 pt-2 pb-3">
@@ -159,6 +160,82 @@ export function FieldEditor({
         </Row>
       )}
 
+      {hasRules && (
+        <fieldset className="space-y-3 rounded-[var(--radius-control)] border border-rule p-3">
+          <legend className="px-1 text-[13px] font-medium">Rules for the answer</legend>
+          {info.hasChecklistRule && (
+            <Row label="Which items must be ticked" htmlFor={id("rule")}>
+              <NativeSelect
+                id={id("rule")}
+                value={v.checklistRule ?? ""}
+                onChange={(e) => editValidation((x) => void (x.checklistRule = (e.target.value || null) as never))}
+              >
+                <option value="">No rule</option>
+                <option value="all">All of them (inclusion criteria)</option>
+                <option value="none">None of them (exclusion criteria)</option>
+                <option value="any">At least one</option>
+              </NativeSelect>
+            </Row>
+          )}
+          {info.hasSelectionCount && (
+            <div className="grid grid-cols-2 gap-2">
+              <Row label="Tick at least" htmlFor={id("mins")}>
+                <Input id={id("mins")} type="number" min={0} value={v.minSelected ?? ""} onChange={(e) => editValidation((x) => void (x.minSelected = num(e.target.value)))} />
+              </Row>
+              <Row label="Tick at most" htmlFor={id("maxs")}>
+                <Input id={id("maxs")} type="number" min={0} value={v.maxSelected ?? ""} onChange={(e) => editValidation((x) => void (x.maxSelected = num(e.target.value)))} />
+              </Row>
+            </div>
+          )}
+          {info.hasRange && (
+            <>
+              <div className="grid grid-cols-3 gap-2">
+                <Row label="Lowest" htmlFor={id("min")}>
+                  <Input id={id("min")} type="number" value={v.min ?? ""} onChange={(e) => editValidation((x) => void (x.min = num(e.target.value)))} />
+                </Row>
+                <Row label="Highest" htmlFor={id("max")}>
+                  <Input id={id("max")} type="number" value={v.max ?? ""} onChange={(e) => editValidation((x) => void (x.max = num(e.target.value)))} />
+                </Row>
+                <Row label="Unit" htmlFor={id("unit")}>
+                  <Input id={id("unit")} value={v.unit ?? ""} placeholder="kg" onChange={(e) => editValidation((x) => void (x.unit = e.target.value || null))} />
+                </Row>
+              </div>
+              <label className="flex w-fit items-center gap-3 text-[13px]">
+                <Switch checked={!!v.wholeNumber} onCheckedChange={(on) => editValidation((x) => void (x.wholeNumber = on || null))} />
+                Whole numbers only
+              </label>
+            </>
+          )}
+          {info.hasDateRange && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <DateLimit label="Earliest date" id={id("mind")} value={v.minDate} onChange={(d) => editValidation((x) => void (x.minDate = d))} />
+              <DateLimit label="Latest date" id={id("maxd")} value={v.maxDate} onChange={(d) => editValidation((x) => void (x.maxDate = d))} />
+            </div>
+          )}
+          {info.hasLength && (
+            <div className="grid grid-cols-2 gap-2">
+              <Row label="Fewest characters" htmlFor={id("minl")}>
+                <Input id={id("minl")} type="number" min={0} value={v.minLength ?? ""} onChange={(e) => editValidation((x) => void (x.minLength = num(e.target.value)))} />
+              </Row>
+              <Row label="Most characters" htmlFor={id("maxl")}>
+                <Input id={id("maxl")} type="number" min={0} value={v.maxLength ?? ""} onChange={(e) => editValidation((x) => void (x.maxLength = num(e.target.value)))} />
+              </Row>
+            </div>
+          )}
+          {info.hasPattern && (
+            <Row label="Format" htmlFor={id("pat")}>
+              <PatternPicker id={id("pat")} value={v.pattern ?? ""} onChange={(p, message) => editValidation((x) => {
+                x.pattern = p || null;
+                if (message !== undefined) x.message = message;
+              })} />
+            </Row>
+          )}
+          <Row label="Message when the answer breaks a rule" htmlFor={id("msg")} hint="Optional. Say what to enter, for example “Use the format CTRI/YYYY/MM/NNNNNN.”">
+            <Input id={id("msg")} value={v.message ?? ""} onChange={(e) => editValidation((x) => void (x.message = e.target.value || null))} />
+          </Row>
+        </fieldset>
+      )}
+
       {hasMore && more && (
         <div className="space-y-4 border-t border-rule pt-4">
           {info.hasPlaceholder && (
@@ -169,53 +246,6 @@ export function FieldEditor({
           {!info.isStatic && !info.hasColumns && f.type !== "signature" && (
             <Row label="Default answer" htmlFor={id("def")} hint={info.hasOptions ? "Use the choice's value. Separate several with commas." : undefined}>
               <Input id={id("def")} value={f.defaultValue ?? ""} onChange={(e) => edit((x) => void (x.defaultValue = e.target.value || null))} />
-            </Row>
-          )}
-          {info.hasChecklistRule && (
-            <Row label="Rule" htmlFor={id("rule")}>
-              <NativeSelect
-                id={id("rule")}
-                value={f.validation?.checklistRule ?? ""}
-                onChange={(e) => editValidation((v) => void (v.checklistRule = (e.target.value || null) as never))}
-              >
-                <option value="">No rule</option>
-                <option value="all">All must be ticked (inclusion criteria)</option>
-                <option value="none">None may be ticked (exclusion criteria)</option>
-                <option value="any">At least one ticked</option>
-              </NativeSelect>
-            </Row>
-          )}
-          {info.hasRange && (
-            <div className="grid grid-cols-3 gap-2">
-              <Row label="Min" htmlFor={id("min")}>
-                <Input id={id("min")} type="number" value={f.validation?.min ?? ""} onChange={(e) => editValidation((v) => void (v.min = num(e.target.value)))} />
-              </Row>
-              <Row label="Max" htmlFor={id("max")}>
-                <Input id={id("max")} type="number" value={f.validation?.max ?? ""} onChange={(e) => editValidation((v) => void (v.max = num(e.target.value)))} />
-              </Row>
-              <Row label="Unit" htmlFor={id("unit")}>
-                <Input id={id("unit")} value={f.validation?.unit ?? ""} placeholder="mg" onChange={(e) => editValidation((v) => void (v.unit = e.target.value || null))} />
-              </Row>
-            </div>
-          )}
-          {info.hasLength && (
-            <div className="grid grid-cols-2 gap-2">
-              <Row label="Shortest answer" htmlFor={id("minl")}>
-                <Input id={id("minl")} type="number" min={0} value={f.validation?.minLength ?? ""} onChange={(e) => editValidation((v) => void (v.minLength = num(e.target.value)))} />
-              </Row>
-              <Row label="Longest answer" htmlFor={id("maxl")}>
-                <Input id={id("maxl")} type="number" min={0} value={f.validation?.maxLength ?? ""} onChange={(e) => editValidation((v) => void (v.maxLength = num(e.target.value)))} />
-              </Row>
-            </div>
-          )}
-          {info.hasPattern && (
-            <Row label="Pattern" htmlFor={id("pat")} hint="A regular expression, for example ^\d{7}$ for exactly 7 digits.">
-              <Input id={id("pat")} className="font-mono text-[12px]" value={f.validation?.pattern ?? ""} onChange={(e) => editValidation((v) => void (v.pattern = e.target.value || null))} />
-            </Row>
-          )}
-          {hasValidation && (
-            <Row label="Error message" htmlFor={id("msg")} hint="Say what to enter, for example “Use the format CTRI/YYYY/MM/NNNNNN.”">
-              <Input id={id("msg")} value={f.validation?.message ?? ""} onChange={(e) => editValidation((v) => void (v.message = e.target.value || null))} />
             </Row>
           )}
         </div>
@@ -238,6 +268,74 @@ export function FieldEditor({
           Done
         </Button>
       </div>
+    </div>
+  );
+}
+
+// A date limit is empty, "today", or a fixed "YYYY-MM-DD" date.
+function DateLimit({ label, id, value, onChange }: { label: string; id: string; value?: string | null; onChange: (v: string | null) => void }) {
+  const mode = !value ? "none" : value === "today" ? "today" : "date";
+  return (
+    <Row label={label} htmlFor={id}>
+      <NativeSelect
+        id={id}
+        value={mode}
+        onChange={(e) => onChange(e.target.value === "none" ? null : e.target.value === "today" ? "today" : new Date().toISOString().slice(0, 10))}
+      >
+        <option value="none">No limit</option>
+        <option value="today">Today</option>
+        <option value="date">A set date</option>
+      </NativeSelect>
+      {mode === "date" && (
+        <Input aria-label={`${label}, set date`} type="date" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} />
+      )}
+    </Row>
+  );
+}
+
+// Common formats, so nobody has to write a regular expression. "Custom" shows the raw pattern.
+const FORMATS = [
+  { key: "", label: "Any format", pattern: "", message: null },
+  { key: "digits", label: "Digits only", pattern: "^[0-9]+$", message: "Use digits only." },
+  { key: "letters", label: "Letters and spaces only", pattern: "^[A-Za-z .'-]+$", message: "Use letters and spaces only." },
+  { key: "mobile_in", label: "Indian mobile number", pattern: "^(\\+91[ -]?)?[6-9]\\d{4} ?\\d{5}$", message: "Enter a 10-digit Indian mobile number, for example 98765 43210." },
+  { key: "phone", label: "Phone number, any country", pattern: "^\\+?[0-9][0-9 ()-]{6,18}[0-9]$", message: "Enter a phone number with 8 to 15 digits." },
+  { key: "pin", label: "Indian PIN code", pattern: "^[1-9][0-9]{5}$", message: "Enter a 6-digit PIN code." },
+  { key: "pan", label: "PAN", pattern: "^[A-Z]{5}[0-9]{4}[A-Z]$", message: "Enter a PAN like ABCDE1234F." },
+  { key: "url", label: "Web address", pattern: "^https?://\\S+$", message: "Enter a web address starting with http:// or https://." },
+] as const;
+
+function PatternPicker({ id, value, onChange }: { id: string; value: string; onChange: (pattern: string, message?: string | null) => void }) {
+  const known = FORMATS.find((x) => x.pattern === value);
+  const [custom, setCustom] = useState(!known);
+  return (
+    <div className="space-y-2">
+      <NativeSelect
+        id={id}
+        value={custom ? "custom" : known?.key ?? ""}
+        onChange={(e) => {
+          if (e.target.value === "custom") return setCustom(true);
+          setCustom(false);
+          const fmt = FORMATS.find((x) => x.key === e.target.value)!;
+          onChange(fmt.pattern, fmt.message);
+        }}
+      >
+        {FORMATS.map((x) => (
+          <option key={x.key} value={x.key}>
+            {x.label}
+          </option>
+        ))}
+        <option value="custom">Custom pattern</option>
+      </NativeSelect>
+      {custom && (
+        <Input
+          aria-label="Custom pattern"
+          className="font-mono text-[12px]"
+          placeholder="^[A-Z]{3}-[0-9]{4}$"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
     </div>
   );
 }

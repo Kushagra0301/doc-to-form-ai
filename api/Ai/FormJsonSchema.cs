@@ -63,7 +63,12 @@ public static class FormJsonSchema
                     ["pattern"] = NullableStr(),
                     ["unit"] = NullableStr(),
                     ["checklistRule"] = new JsonObject { ["type"] = new JsonArray("string", "null"), ["enum"] = new JsonArray("all", "none", "any", null) },
-                    ["message"] = NullableStr()
+                    ["message"] = NullableStr(),
+                    ["minDate"] = NullableStr(),
+                    ["maxDate"] = NullableStr(),
+                    ["wholeNumber"] = new JsonObject { ["type"] = new JsonArray("boolean", "null") },
+                    ["minSelected"] = NullableInt(),
+                    ["maxSelected"] = NullableInt()
                 }),
                 new JsonObject { ["type"] = "null" })
         },

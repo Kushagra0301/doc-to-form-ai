@@ -143,3 +143,21 @@ Kushagra said the UI and the form builder felt complex. What made them complex, 
 - The dashboard went from six cards to three. The week chart and pipeline card are removed, and the published meter is a small bar inside the first card.
 
 Checked at 1280px and on a phone, in dark and light. No horizontal scroll, and `next build` passes.
+
+## Step 18: Ready-made questions with their rules (7 Dec 2026)
+
+Kushagra asked for "Add question" to offer common questions directly (text, number, age, date of birth, contact, email and so on), each with all its validation.
+
+- `web/src/lib/presets.ts`: 29 ready-made questions in four groups (Basic, Personal details, Measurements, Layout). Each brings its rules: Age is a whole number from 0 to 120 years, Date of birth runs from 1 Jan 1900 to today, Mobile (India) and PIN code have formats with plain error messages, Email has a length limit, and so on.
+- "Add question" opens a panel of these as buttons inside the section. A new, empty section opens it straight away.
+- New rules in the schema, in both `FormSchema.cs` and `form-schema.ts`: `minDate` and `maxDate` (a date or "today"), `wholeNumber`, and `minSelected` and `maxSelected` for checkboxes. They are checked in `FormValidator.cs` (definition and submission), in `build-zod.ts` in the browser, and listed in the OpenAI JSON schema and prompt so the AI can suggest them. The server also checks email format and real dates now.
+- The field editor shows every rule that applies to the answer type in a "Rules for the answer" box, with plain pickers: "No limit / Today / A set date" for dates, and a format list (digits only, Indian mobile, PIN code, PAN, web address, custom) instead of typing a regular expression.
+- On the server "today" allows one day either side, because the server runs on UTC and people fill in forms in their own time zone. The browser checks the exact local date.
+
+### Problems and fixes
+
+1. If the API keeps running old code after a backend change, `dotnet watch` may be waiting at "Do you want to restart your app?" (changing a `const` needs a restart). Run `docker compose restart api`.
+
+### Check it
+
+Created and published a test form ("Rules test"). The API rejected age 34.5, a 2099 birth date, the email "nope" and one tick where two were needed, and accepted good answers. The browser form showed the same errors inline.

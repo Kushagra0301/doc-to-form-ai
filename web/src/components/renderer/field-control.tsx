@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { Controller, useFieldArray, useFormContext, type FieldError } from "react-hook-form";
 import { CircleAlert, Plus, Trash2 } from "lucide-react";
 import type { FormField, TableColumn } from "@/lib/form-schema";
-import { emptyRow, type FormValues, type Row } from "@/lib/build-zod";
+import { dateLimit, emptyRow, type FormValues, type Row } from "@/lib/build-zod";
 import { cn } from "@/lib/utils";
 import { Input, NativeSelect, Textarea } from "@/components/ui/inputs";
 import { Button } from "@/components/ui/button";
@@ -106,8 +106,8 @@ function Control({ field: f, invalid, describedBy }: { field: FormField; invalid
                   id={f.id}
                   ref={field.ref}
                   type="number"
-                  inputMode="decimal"
-                  step="any"
+                  inputMode={f.validation?.wholeNumber ? "numeric" : "decimal"}
+                  step={f.validation?.wholeNumber ? 1 : "any"}
                   value={str}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
@@ -122,7 +122,20 @@ function Control({ field: f, invalid, describedBy }: { field: FormField; invalid
             );
 
           case "date":
-            return <Input id={f.id} ref={field.ref} type="date" value={str} onChange={field.onChange} onBlur={field.onBlur} className={cn(big, "max-w-xs")} {...aria} />;
+            return (
+              <Input
+                id={f.id}
+                ref={field.ref}
+                type="date"
+                value={str}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                min={dateLimit(f.validation?.minDate) ?? undefined}
+                max={dateLimit(f.validation?.maxDate) ?? undefined}
+                className={cn(big, "max-w-xs")}
+                {...aria}
+              />
+            );
 
           case "email":
           case "phone":

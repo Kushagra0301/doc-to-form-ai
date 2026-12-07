@@ -12,13 +12,14 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, Copy, EllipsisVertical, GripVertical, Plus, Sparkles, Trash2 } from "lucide-react";
-import { CONTROL_GROUPS, CONTROLS } from "@/lib/controls";
-import { FIELD_TYPES, type FieldType, type FormField, type FormSection, type ValidationIssue } from "@/lib/form-schema";
-import { newField, newSection, uniqueId, useEditor } from "@/lib/editor-store";
+import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, Copy, EllipsisVertical, GripVertical, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { CONTROLS } from "@/lib/controls";
+import { PRESET_GROUPS, PRESETS, fromPreset, type Preset } from "@/lib/presets";
+import type { FormField, FormSection, ValidationIssue } from "@/lib/form-schema";
+import { newSection, uniqueId, useEditor } from "@/lib/editor-store";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { FieldEditor, IconBtn } from "./field-editor";
 
 // The form itself: sections and their fields, in order. Selecting a field opens its settings in place.
@@ -118,8 +119,8 @@ function SectionCard({
     });
   }
 
-  function addField(type: FieldType) {
-    const f = newField(def, type);
+  function addField(preset: Preset) {
+    const f = fromPreset(def, preset);
     editSection((sec) => void sec.fields.push(f));
     select({ kind: "field", sectionId: s.id, fieldId: f.id });
   }
@@ -240,8 +241,7 @@ function SectionCard({
               </ul>
             </SortableContext>
           </DndContext>
-          {s.fields.length === 0 && <p className="px-3 py-4 text-center text-[13px] text-ink-3">No questions in this section yet.</p>}
-          <AddFieldMenu onAdd={addField} />
+          <AddQuestion key={s.fields.length === 0 ? "empty" : "filled"} onAdd={addField} startOpen={s.fields.length === 0} />
         </div>
       )}
     </section>
@@ -347,32 +347,50 @@ function FieldRow({
   );
 }
 
-function AddFieldMenu({ onAdd }: { onAdd: (t: FieldType) => void }) {
+// Ready-made questions, shown as buttons right in the section. Each one brings its own checks
+// (an age is a whole number from 0 to 120, a date of birth can't be in the future, and so on).
+function AddQuestion({ onAdd, startOpen }: { onAdd: (p: Preset) => void; startOpen: boolean }) {
+  const [open, setOpen] = useState(startOpen);
+
+  if (!open)
+    return (
+      <Button variant="ghost" size="sm" className="mt-1 w-full justify-start text-ink-2" onClick={() => setOpen(true)} aria-expanded={false}>
+        <Plus />
+        Add question
+      </Button>
+    );
+
   return (
-    <Menu>
-      <MenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="mt-1 w-full justify-start text-ink-2">
-          <Plus />
-          Add question
-        </Button>
-      </MenuTrigger>
-      <MenuContent align="start" className="max-h-[60vh] w-60 overflow-y-auto">
-        {CONTROL_GROUPS.map((g, gi) => (
+    <div className="mt-2 rounded-[var(--radius-control)] border border-rule bg-surface-2/60 p-3" role="group" aria-label="Add a question">
+      <div className="mb-2 flex items-center justify-between">
+        <p className="text-[13px] font-medium">Add a question</p>
+        <IconBtn label="Close" onClick={() => setOpen(false)}>
+          <X />
+        </IconBtn>
+      </div>
+      <div className="space-y-3">
+        {PRESET_GROUPS.map((g) => (
           <div key={g}>
-            {gi > 0 && <MenuSeparator />}
-            <MenuLabel>{g}</MenuLabel>
-            {FIELD_TYPES.filter((t) => CONTROLS[t].group === g).map((t) => {
-              const Icon = CONTROLS[t].icon;
-              return (
-                <MenuItem key={t} onSelect={() => onAdd(t)}>
-                  <Icon />
-                  {CONTROLS[t].label}
-                </MenuItem>
-              );
-            })}
+            <h3 className="mb-1.5 text-[11px] font-medium text-ink-2">{g}</h3>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+              {PRESETS.filter((p) => p.group === g).map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => {
+                    onAdd(p);
+                    setOpen(false);
+                  }}
+                  className="flex min-h-9 items-center gap-2 rounded-[var(--radius-control)] border border-rule bg-surface px-2.5 py-1.5 text-left text-[13px] transition-colors hover:border-rule-strong hover:bg-ground"
+                >
+                  <p.icon className="size-4 shrink-0 text-ink-2" />
+                  <span className="min-w-0 truncate">{p.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
         ))}
-      </MenuContent>
-    </Menu>
+      </div>
+    </div>
   );
 }

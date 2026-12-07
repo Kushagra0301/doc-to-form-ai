@@ -41,6 +41,14 @@ export interface FieldValidation {
   unit?: string | null;
   checklistRule?: ChecklistRule | null;
   message?: string | null;
+  // Dates: "YYYY-MM-DD" or "today". A date of birth uses maxDate "today".
+  minDate?: string | null;
+  maxDate?: string | null;
+  // Numbers: no decimals, for ages and counts.
+  wholeNumber?: boolean | null;
+  // Checkboxes: how few and how many boxes may be ticked.
+  minSelected?: number | null;
+  maxSelected?: number | null;
 }
 
 export interface TableColumn {

@@ -10,6 +10,21 @@ export type FormValues = Record<string, string | boolean | string[] | Row[]>;
 
 const isBlank = (v: unknown) => v === undefined || v === null || (typeof v === "string" && v.trim() === "");
 
+// "today" or "YYYY-MM-DD" -> "YYYY-MM-DD" in the person's own time zone, or null.
+export function dateLimit(limit?: string | null) {
+  if (!limit) return null;
+  if (limit.trim().toLowerCase() === "today") {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  return /^\d{4}-\d{2}-\d{2}$/.test(limit.trim()) ? limit.trim() : null;
+}
+
+function describeDate(limit: string) {
+  if (limit.trim().toLowerCase() === "today") return "today";
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(limit));
+}
+
 function labelOf(f: FormField) {
   return f.label || "This field";
 }
@@ -37,6 +52,7 @@ function fieldSchema(f: FormField): z.ZodType | null {
     case "checklist": {
       const total = f.options?.length ?? 0;
       const rule = f.type === "checklist" ? v.checklistRule : null;
+      const counted = f.type === "checkbox_group";
       return z.array(z.string()).superRefine((arr, ctx) => {
         // A "none" checklist is answered correctly by ticking nothing, so it is never "missing".
         if (required && arr.length === 0 && rule !== "none") {
@@ -47,6 +63,10 @@ function fieldSchema(f: FormField): z.ZodType | null {
           ctx.addIssue({ code: "custom", message: msg(`All items in ${labelOf(f)} must be met.`) });
         if (rule === "none" && arr.length > 0) ctx.addIssue({ code: "custom", message: msg(`No item in ${labelOf(f)} may apply.`) });
         if (rule === "any" && arr.length === 0 && required) ctx.addIssue({ code: "custom", message: msg(`Select at least one item in ${labelOf(f)}.`) });
+        if (counted && arr.length > 0 && v.minSelected != null && arr.length < v.minSelected)
+          ctx.addIssue({ code: "custom", message: msg(`Tick at least ${v.minSelected} in ${labelOf(f)}.`) });
+        if (counted && v.maxSelected != null && arr.length > v.maxSelected)
+          ctx.addIssue({ code: "custom", message: msg(`Tick at most ${v.maxSelected} in ${labelOf(f)}.`) });
       });
     }
 
@@ -69,6 +89,20 @@ function fieldSchema(f: FormField): z.ZodType | null {
         const unit = v.unit ? ` ${v.unit}` : "";
         if (v.min != null && n < v.min) ctx.addIssue({ code: "custom", message: msg(`${labelOf(f)} must be at least ${v.min}${unit}.`) });
         if (v.max != null && n > v.max) ctx.addIssue({ code: "custom", message: msg(`${labelOf(f)} must be at most ${v.max}${unit}.`) });
+        if (v.wholeNumber && !Number.isInteger(n)) ctx.addIssue({ code: "custom", message: msg(`${labelOf(f)} must be a whole number.`) });
+      });
+
+    case "date":
+      return z.string().superRefine((s, ctx) => {
+        if (isBlank(s)) {
+          if (required) ctx.addIssue({ code: "custom", message: `${labelOf(f)} is required.` });
+          return;
+        }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return ctx.addIssue({ code: "custom", message: `Enter a full date for ${labelOf(f)}.` });
+        const min = dateLimit(v.minDate);
+        const max = dateLimit(v.maxDate);
+        if (min && s < min) ctx.addIssue({ code: "custom", message: msg(`${labelOf(f)} can't be before ${describeDate(v.minDate!)}.`) });
+        if (max && s > max) ctx.addIssue({ code: "custom", message: msg(`${labelOf(f)} can't be after ${describeDate(v.maxDate!)}.`) });
       });
 
     default:

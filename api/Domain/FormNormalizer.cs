@@ -80,7 +80,9 @@ public static partial class FormNormalizer
     private static bool IsEmpty(FieldValidation v) =>
         v.Min == null && v.Max == null && v.MinLength == null && v.MaxLength == null &&
         string.IsNullOrWhiteSpace(v.Pattern) && string.IsNullOrWhiteSpace(v.Unit) &&
-        v.ChecklistRule == null && string.IsNullOrWhiteSpace(v.Message);
+        v.ChecklistRule == null && string.IsNullOrWhiteSpace(v.Message) &&
+        string.IsNullOrWhiteSpace(v.MinDate) && string.IsNullOrWhiteSpace(v.MaxDate) &&
+        v.WholeNumber != true && v.MinSelected == null && v.MaxSelected == null;
 
     private static string Unique(string id, HashSet<string> used)
     {

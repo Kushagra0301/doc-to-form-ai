@@ -105,6 +105,17 @@ public sealed class FieldValidation
     public string? Unit { get; set; }
     public ChecklistRule? ChecklistRule { get; set; }
     public string? Message { get; set; }
+
+    // Dates: "YYYY-MM-DD" or "today". A date of birth uses MaxDate = "today".
+    public string? MinDate { get; set; }
+    public string? MaxDate { get; set; }
+
+    // Numbers: no decimals allowed, for ages and counts.
+    public bool? WholeNumber { get; set; }
+
+    // Checkboxes: how few and how many boxes may be ticked.
+    public int? MinSelected { get; set; }
+    public int? MaxSelected { get; set; }
 }
 
 public sealed class TableColumn

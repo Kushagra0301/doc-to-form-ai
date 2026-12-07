@@ -78,6 +78,16 @@ public static class FormValidator
                         issues.Add(new($"{fp}.validation.pattern", $"'{field.Label}': the pattern is not a valid regular expression."));
                     if (v.ChecklistRule != null && field.Type != FieldType.Checklist)
                         issues.Add(new($"{fp}.validation.checklistRule", $"'{field.Label}': a checklist rule only applies to checklists."));
+                    if (!string.IsNullOrWhiteSpace(v.MinDate) && ParseLimit(v.MinDate, 0) == null)
+                        issues.Add(new($"{fp}.validation.minDate", $"'{field.Label}': the earliest date must be a date or \"today\"."));
+                    if (!string.IsNullOrWhiteSpace(v.MaxDate) && ParseLimit(v.MaxDate, 0) == null)
+                        issues.Add(new($"{fp}.validation.maxDate", $"'{field.Label}': the latest date must be a date or \"today\"."));
+                    if (ParseLimit(v.MinDate, 0) is { } lo && ParseLimit(v.MaxDate, 0) is { } hi && lo > hi)
+                        issues.Add(new($"{fp}.validation", $"'{field.Label}': the earliest date is after the latest date."));
+                    if (v.MinSelected > v.MaxSelected)
+                        issues.Add(new($"{fp}.validation", $"'{field.Label}': the fewest boxes to tick is more than the most."));
+                    if (v.MinSelected > (field.Options?.Count ?? 0) && field.Type == FieldType.CheckboxGroup)
+                        issues.Add(new($"{fp}.validation.minSelected", $"'{field.Label}' asks for more ticks than it has options."));
                 }
             }
         }
@@ -113,6 +123,32 @@ public static class FormValidator
                 var n = value.GetDouble();
                 if (v?.Min != null && n < v.Min) issues.Add(new(field.Id, v.Message ?? $"{field.Label} must be at least {v.Min}."));
                 if (v?.Max != null && n > v.Max) issues.Add(new(field.Id, v.Message ?? $"{field.Label} must be at most {v.Max}."));
+                if (v?.WholeNumber == true && n != Math.Floor(n)) issues.Add(new(field.Id, v.Message ?? $"{field.Label} must be a whole number."));
+            }
+
+            if (field.Type == FieldType.Email && value.ValueKind == JsonValueKind.String &&
+                !Regex.IsMatch(value.GetString() ?? "", @"^[^\s@]+@[^\s@]+\.[^\s@]+$"))
+                issues.Add(new(field.Id, $"{field.Label} is not a valid email address."));
+
+            if (field.Type == FieldType.Date && value.ValueKind == JsonValueKind.String)
+            {
+                if (!DateOnly.TryParseExact(value.GetString(), "yyyy-MM-dd", out var d))
+                    issues.Add(new(field.Id, $"{field.Label} is not a valid date."));
+                else
+                {
+                    // "today" gets a day of slack: the server runs on UTC, people fill forms in their own time zone.
+                    if (ParseLimit(v?.MinDate, -1) is { } min && d < min)
+                        issues.Add(new(field.Id, v!.Message ?? $"{field.Label} can't be before {Describe(v.MinDate!)}."));
+                    if (ParseLimit(v?.MaxDate, 1) is { } max && d > max)
+                        issues.Add(new(field.Id, v!.Message ?? $"{field.Label} can't be after {Describe(v.MaxDate!)}."));
+                }
+            }
+
+            if (field.Type == FieldType.CheckboxGroup && value.ValueKind == JsonValueKind.Array)
+            {
+                var ticked = value.GetArrayLength();
+                if (v?.MinSelected != null && ticked < v.MinSelected) issues.Add(new(field.Id, v.Message ?? $"Tick at least {v.MinSelected} in '{field.Label}'."));
+                if (v?.MaxSelected != null && ticked > v.MaxSelected) issues.Add(new(field.Id, v.Message ?? $"Tick at most {v.MaxSelected} in '{field.Label}'."));
             }
 
             if (value.ValueKind == JsonValueKind.String && v != null)
@@ -154,6 +190,18 @@ public static class FormValidator
         JsonValueKind.False => true,
         _ => false
     };
+
+    // A date limit is "today" or a "YYYY-MM-DD" date. slackDays widens "today" (see the date check).
+    private static DateOnly? ParseLimit(string? limit, int slackDays)
+    {
+        if (string.IsNullOrWhiteSpace(limit)) return null;
+        if (limit.Trim().Equals("today", StringComparison.OrdinalIgnoreCase))
+            return DateOnly.FromDateTime(DateTime.UtcNow).AddDays(slackDays);
+        return DateOnly.TryParseExact(limit.Trim(), "yyyy-MM-dd", out var d) ? d : null;
+    }
+
+    private static string Describe(string limit) =>
+        limit.Trim().Equals("today", StringComparison.OrdinalIgnoreCase) ? "today" : limit.Trim();
 
     private static bool IsValidRegex(string pattern)
     {
