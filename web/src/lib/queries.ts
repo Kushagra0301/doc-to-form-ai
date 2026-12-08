@@ -45,6 +45,8 @@ export const useFileLink = (id: string | undefined, download = false) =>
     refetchInterval: 8 * 60_000,
   });
 
-export const useForm = (id: string) => useQuery({ queryKey: [...keys.forms, id], queryFn: () => api.getForm(id) });
+// Asked again when the tab comes back into focus, so a role the owner changed meanwhile shows up.
+export const useForm = (id: string) =>
+  useQuery({ queryKey: [...keys.forms, id], queryFn: () => api.getForm(id), refetchOnWindowFocus: true });
 
 export { errorText };

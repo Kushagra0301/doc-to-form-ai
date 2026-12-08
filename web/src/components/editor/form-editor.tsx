@@ -149,6 +149,10 @@ function Editor({
       qc.invalidateQueries({ queryKey: keys.forms });
     } catch (e) {
       setSave("error");
+      // The owner may have made this person a viewer, or removed them, while the editor was open.
+      // Ask for the form again: the page then shows what they may still do.
+      if (e instanceof ApiError && (e.status === 403 || e.status === 404))
+        qc.invalidateQueries({ queryKey: [...keys.forms, formId] });
       throw e;
     }
   }, [formId, qc]);

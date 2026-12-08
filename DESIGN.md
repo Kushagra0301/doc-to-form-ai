@@ -12,7 +12,7 @@ The dashboard is a grid of three cards (from the Datara and Plane references): f
 
 Keep it simple (Kushagra, 7 Dec 2026: "the ui feels complex"). One primary action per screen, one way to do each thing, and anything rarely needed goes behind "More settings" or a menu. The sidebar holds only Upload document, Search, Home, Dashboard, Documents and Forms. The form editor hides the sidebar and shows two panels, the document and the form, and a question opens for editing where it sits instead of in a separate settings panel. Its "Go to" menu (top left) reaches every page, so no screen is a dead end.
 
-The home page (`/`) is a short landing page with its own top bar: one heading, one paragraph, Upload document and Open dashboard, a still picture of a protocol paragraph and the form it became joined by the highlighter, and three plain steps. The dashboard lives at `/dashboard`. Every list of pages (sidebar, search, landing page, editor menu) reads `web/src/lib/nav.ts`.
+The home page (`/`) is a full landing page with its own top bar (links to its sections, the theme switch, Sign in and Get started; Open dashboard once signed in): the heading and paragraph with Get started, a still picture of a protocol paragraph and the form it became joined by the highlighter, a strip of what it reads, How it works, six features, security and sharing, who it's for, questions (plain `<details>`, no modal), a closing Get started band and a footer. Get started opens sign-up and then the upload page (Kushagra, 8 Dec 2026: "like the professional landing pages"). The dashboard lives at `/dashboard`. Every list of pages (sidebar, search, landing page, editor menu) reads `web/src/lib/nav.ts`.
 
 ## Signature move: the highlighter thread
 
