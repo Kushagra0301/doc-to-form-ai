@@ -500,9 +500,11 @@ export function FormList() {
                   <SquarePen />
                 </IconAction>
               )}
-              <IconAction label="Share" onClick={() => setShareFor(f.id)}>
-                <Users />
-              </IconAction>
+              {f.role === "owner" && (
+                <IconAction label="Share" onClick={() => setShareFor(f.id)}>
+                  <Users />
+                </IconAction>
+              )}
               <IconAction label="Duplicate form" state={rowState[`duplicate:${f.id}`]} onClick={() => duplicate(f.id)}>
                 <CopyPlus />
               </IconAction>

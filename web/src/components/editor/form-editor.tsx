@@ -86,7 +86,7 @@ export function FormEditor({ params }: { params: Promise<{ id: string }> }) {
       </EmptyState>
     );
 
-  return <Editor formId={id} status={form.data.status} version={form.data.version} documentId={form.data.documentId ?? null} initialIssues={form.data.issues} />;
+  return <Editor formId={id} status={form.data.status} version={form.data.version} documentId={form.data.documentId ?? null} initialIssues={form.data.issues} isOwner={form.data.role === "owner"} />;
 }
 
 function Editor({
@@ -95,12 +95,14 @@ function Editor({
   version: initialVersion,
   documentId,
   initialIssues,
+  isOwner,
 }: {
   formId: string;
   status: "Draft" | "Published";
   version: number;
   documentId: string | null;
   initialIssues: ValidationIssue[];
+  isOwner: boolean;
 }) {
   const router = useRouter();
   const qc = useQueryClient();
@@ -434,7 +436,7 @@ function Editor({
                 Preview
               </a>
             </Button>
-            <ShareButton formId={formId} />
+            {isOwner && <ShareButton formId={formId} />}
             <MoreMenu onPreview={openPreview} onDuplicate={duplicate} onDownload={() => downloadFormJson(useEditor.getState().definition!)} />
             <WhyDisabled reason={publishBlocked}>
               <ActionButton

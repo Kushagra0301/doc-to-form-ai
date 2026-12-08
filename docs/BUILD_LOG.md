@@ -516,3 +516,7 @@ Four things Kushagra asked for after trying sharing:
 - **Regular expressions.** They already worked (Format, then Custom pattern, on Text and Phone; the browser and the server both check them) but were hard to find. The option now says "Custom (regular expression)", is offered on Long text and Email too, says straight away when the pattern is invalid, and has a "Try an answer" box that shows Accepted or Refused. The server needed no change: it already applies a pattern to any text answer.
 
 Checked: typecheck, lint and `next build` pass. Not tried in a browser: local sign-in needs Kushagra's password.
+
+## Step 44: Only the owner sees Share (8 Dec 2026)
+
+An editor saw the Share button on a form shared with them, in the list and in the editor. The dialog was read-only for them, but a button that does nothing useful shouldn't be there. Share now shows only for the form's owner, in both places. The API already refused sharing changes from anyone else (403). Checked: typecheck and lint pass.
