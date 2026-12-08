@@ -6,7 +6,8 @@ import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, Check, CircleAlert, Eye, FileQuestion, Loader2, Redo2, Send, Undo2 } from "lucide-react";
+import { ArrowLeft, Check, CircleAlert, Copy, CopyPlus, Download, ExternalLink, Eye, FileQuestion, FileText, ListChecks, Loader2, MoreHorizontal, Redo2, Send, Undo2 } from "lucide-react";
+import { copyFormJson, downloadFormJson, duplicateForm } from "@/lib/form-json";
 import { api, ApiError } from "@/lib/api";
 import { errorText, keys, useForm } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -16,7 +17,7 @@ import type { FormDefinition, FormSection, ValidationIssue } from "@/lib/form-sc
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, Skeleton, Tooltip } from "@/components/ui/misc";
-import { ConfirmDialog, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
+import { ConfirmDialog, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { DocumentBlocks } from "@/components/documents/document-blocks";
 import { Outline } from "./outline";
 import { RegenerateDialog } from "./regenerate-dialog";
@@ -234,6 +235,41 @@ function Editor({
     if (!wide) setTab("document");
   }
 
+  // ---- preview, copy, JSON ----
+  // Preview opens in a new tab so the editor stays where it is. The tab is opened at once (a popup
+  // opened after waiting would be blocked) and pointed at the form once the latest edits are saved.
+  function openPreview(e?: React.MouseEvent) {
+    e?.preventDefault();
+    const url = `/forms/${formId}`;
+    const tab = window.open("", "_blank");
+    saveNow()
+      .catch(() => {})
+      .finally(() => {
+        // If the browser blocked the new tab, open the preview here instead (edits are saved).
+        if (tab) tab.location.href = url;
+        else router.push(url);
+      });
+  }
+
+  async function duplicate() {
+    try {
+      await saveNow();
+      const copy = await duplicateForm(useEditor.getState().definition!, documentId);
+      qc.invalidateQueries({ queryKey: keys.forms });
+      toast.success("Form duplicated", { description: `Now editing “${copy.title}”.` });
+      router.push(`/forms/${copy.id}/edit`);
+    } catch (e) {
+      toast.error("Couldn't duplicate the form", { description: errorText(e) });
+    }
+  }
+
+  function copyJson() {
+    copyFormJson(useEditor.getState().definition!).then(
+      () => toast.success("JSON copied", { description: "The form definition is on your clipboard." }),
+      () => toast.error("Couldn't copy", { description: "Use Download JSON instead." }),
+    );
+  }
+
   // ---- publish ----
   async function publish() {
     setPublishing(true);
@@ -254,6 +290,7 @@ function Editor({
   }
 
   const blocks = doc.data?.blocks ?? [];
+  const questionCount = def.sections.reduce((n, s) => n + s.fields.filter((f) => f.type !== "static_text").length, 0);
 
   return (
     // data-focus-mode hides the app sidebar and top bar (see globals.css), so the editor gets the whole screen.
@@ -327,11 +364,12 @@ function Editor({
               </Button>
             )}
             <Button asChild variant="secondary" className="hidden sm:inline-flex">
-              <Link href={`/forms/${formId}`} onClick={() => saveNow().catch(() => {})}>
+              <a href={`/forms/${formId}`} target="_blank" rel="noopener" onClick={openPreview}>
                 <Eye />
                 Preview
-              </Link>
+              </a>
             </Button>
+            <MoreMenu onPreview={openPreview} onDuplicate={duplicate} onDownload={() => downloadFormJson(useEditor.getState().definition!)} onCopy={copyJson} />
             <Tooltip content={issues.length ? `Fix ${issues.length} problem${issues.length === 1 ? "" : "s"} first` : status === "Published" && save === "saved" ? "Already published" : "Make the form available to fill in"}>
               <span>
                 <Button onClick={() => (unchecked.length > 0 && status !== "Published" ? setConfirmPublish(true) : publish())} loading={publishing} disabled={issues.length > 0 || (status === "Published" && save === "saved")}>
@@ -364,9 +402,25 @@ function Editor({
       {/* Panels */}
       <div className={cn("min-h-0 flex-1", wide && "grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)]")}>
         {(wide || tab === "document") && (
-          <section aria-label="Original document" className="min-h-0 overflow-y-auto border-rule bg-surface-2/60 lg:border-r">
+          <section aria-label="Original document" className="min-h-0 overflow-y-auto border-rule bg-desk lg:border-r">
+            <PaneHeader icon={FileText} label="Original document" className="bg-desk/95">
+              {doc.data && (
+                <>
+                  <span className="truncate text-ink-2">{doc.data.fileName}</span>
+                  <a
+                    href={api.documentFileUrl(doc.data.id)}
+                    target="_blank"
+                    rel="noopener"
+                    className="ml-auto flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-ink-2 hover:bg-ink/5 hover:text-ink"
+                  >
+                    Open file
+                    <ExternalLink className="size-3" />
+                  </a>
+                </>
+              )}
+            </PaneHeader>
             <div ref={docPanel} className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
-              <div className="rounded-[var(--radius-panel)] border border-rule bg-surface px-5 py-6 sm:pr-8 sm:pl-12">
+              <div className="rounded-[var(--radius-panel)] border border-rule-strong/60 bg-paper px-5 py-6 sm:pr-8 sm:pl-12">
                 {!documentId ? (
                   <EmptyState icon={FileQuestion} title="No source document">
                     This form was made by hand or its document was deleted.
@@ -389,7 +443,12 @@ function Editor({
         )}
 
         {(wide || tab === "form") && (
-          <section aria-label="Form" className="min-h-0 overflow-y-auto">
+          <section aria-label="Form" className="min-h-0 overflow-y-auto bg-ground">
+            <PaneHeader icon={ListChecks} label="Form" className="bg-ground/95">
+              <span className="tabular text-ink-2">
+                {def.sections.length} section{def.sections.length === 1 ? "" : "s"} · {questionCount} question{questionCount === 1 ? "" : "s"}
+              </span>
+            </PaneHeader>
             <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
               <Outline issues={issues} onRegenerate={setRegen} onShowSource={showSource} />
             </div>
@@ -400,6 +459,62 @@ function Editor({
 
       <RegenerateDialog formId={formId} section={regen} onClose={() => setRegen(null)} saveFirst={saveNow} />
     </div>
+  );
+}
+
+// A thin label across the top of each panel so it's always clear which side is which.
+function PaneHeader({ icon: Icon, label, className, children }: { icon: React.ElementType; label: string; className?: string; children?: React.ReactNode }) {
+  return (
+    <div className={cn("sticky top-0 z-10 flex h-10 items-center gap-2 border-b border-rule px-4 text-[12px] sm:px-6", className)}>
+      <Icon className="size-3.5 shrink-0 text-ink-2" aria-hidden />
+      <span className="shrink-0 font-medium text-ink">{label}</span>
+      {children && <span className="text-ink-3" aria-hidden>·</span>}
+      {children}
+    </div>
+  );
+}
+
+function MoreMenu({
+  onPreview,
+  onDuplicate,
+  onDownload,
+  onCopy,
+}: {
+  onPreview: () => void;
+  onDuplicate: () => void;
+  onDownload: () => void;
+  onCopy: () => void;
+}) {
+  return (
+    <Menu>
+      <Tooltip content="More">
+        <MenuTrigger asChild>
+          <Button variant="ghost" size="icon" className="size-9" aria-label="More actions">
+            <MoreHorizontal />
+          </Button>
+        </MenuTrigger>
+      </Tooltip>
+      <MenuContent align="end" className="w-56">
+        <MenuItem onSelect={onPreview} className="sm:hidden">
+          <Eye />
+          Preview in a new tab
+        </MenuItem>
+        <MenuItem onSelect={onDuplicate}>
+          <CopyPlus />
+          Duplicate form
+        </MenuItem>
+        <MenuSeparator />
+        <MenuLabel>Form JSON</MenuLabel>
+        <MenuItem onSelect={onDownload}>
+          <Download />
+          Download JSON
+        </MenuItem>
+        <MenuItem onSelect={onCopy}>
+          <Copy />
+          Copy JSON
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 }
 

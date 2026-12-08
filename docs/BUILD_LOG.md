@@ -348,3 +348,15 @@ And on the review screen:
 - The submission checks on the live onboarding form all pass now, including "robot" for gender being refused.
 - On the live site: the empty-submit summary listed 16 linked problems with focus on it, progress read "0 of 16", the editor showed "0 of 8 sections checked", and Publish on a draft with 6 unchecked sections asked first.
 - A browser tab left open from before the deploy kept showing the editor's loading placeholder; a fresh tab loaded at once. Old pages and new code don't mix, so after a deploy a reload is needed.
+
+## Step 29: Demo script, dates from the AI, telling the panels apart, and form JSON
+
+Kushagra, looking at the editor in dark mode: the document and the form looked the same, Preview should open in a new tab, and since a form is JSON it should be possible to take the JSON out and to duplicate a form.
+
+- `docs/DEMO_SCRIPT.md`: a 3 to 5 minute walk through the DAPA protocol on the live site, with what to do before recording.
+- The old DAPA form had `maxDate: "2026-12-07"` on its sign-off dates: the model wrote the day it ran where it meant today, so the form would refuse every later date. `Ai/DateLimits.cs` runs after the AI step and turns a date limit within a day of the run date into "today", and removes date limits from fields that aren't dates. 6 new tests, 108 in all.
+- Two new colour tokens, `--desk` and `--paper`. The document panel is a warm desk with the document on paper; the form panel stays on the plain ground with its cards. Each panel has a thin header: "Original document", the file name and Open file; "Form" with the number of sections and questions.
+- Preview opens in a new tab. The tab opens straight away (a tab opened after waiting for the save would be blocked as a popup) and is sent to the form once the edits are saved. If the browser blocks it anyway, the preview opens in the same tab.
+- A "More" menu next to Preview: Duplicate form, Download JSON, Copy JSON. The Forms list has Duplicate and Download JSON on each row, and an Import JSON button that takes a definition (or a whole form as the API returns it) and opens it as a new draft. All of this uses the existing endpoints: a copy is a new form made from the same definition and linked to the same document.
+- Checked in the browser on the local API: both panels in light and dark, the menu, Duplicate (opened "(copy)" with the document still linked), and Import (opened the new draft). The two test forms were deleted afterwards.
+

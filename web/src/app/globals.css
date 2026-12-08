@@ -10,6 +10,8 @@
   --surface: #ffffff;
   --surface-2: #f3f3f1;
   --band: #f3f3ea;
+  --desk: #ebeadf;
+  --paper: #fffefa;
   --card-muted: #f3f3f1;
   --rule: #dcdcd7;
   --rule-strong: #c4c4bd;
@@ -45,6 +47,8 @@
   --surface: #171717;
   --surface-2: #222221;
   --band: #1b1c17;
+  --desk: #1d1e18;
+  --paper: #272721;
   --card-muted: #1d1d1c;
   --rule: #2c2c2a;
   --rule-strong: #43433f;
@@ -77,6 +81,8 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-band: var(--band);
+  --color-desk: var(--desk);
+  --color-paper: var(--paper);
   --color-card-muted: var(--card-muted);
   --color-rule-strong: var(--rule-strong);
   --color-on-primary: var(--on-primary);

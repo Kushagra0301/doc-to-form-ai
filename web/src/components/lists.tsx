@@ -1,9 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { Eye, FilePlus2, Files, ListChecks, RotateCw, Search, SquarePen, Trash2 } from "lucide-react";
-import { errorText, useDeleteItem, useDocuments, useForms } from "@/lib/queries";
+import { useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { CopyPlus, Download, Eye, FilePlus2, FileUp, Files, ListChecks, RotateCw, Search, SquarePen, Trash2 } from "lucide-react";
+import { api } from "@/lib/api";
+import { downloadFormJson, duplicateForm, importFormJson } from "@/lib/form-json";
+import { errorText, keys, useDeleteItem, useDocuments, useForms } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
 import type { DocumentStatus, FormStatus } from "@/lib/form-schema";
 import { cn, formatBytes, formatDate, timeAgo } from "@/lib/utils";
@@ -279,6 +284,45 @@ export function FormList() {
   const hydrated = useHydrated();
   const forms = useForms();
   const { ask, dialog } = useConfirmDelete();
+  const router = useRouter();
+  const qc = useQueryClient();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState(false);
+
+  async function duplicate(id: string) {
+    try {
+      const f = await api.getForm(id);
+      const copy = await duplicateForm(f.definition, f.documentId);
+      qc.invalidateQueries({ queryKey: keys.forms });
+      toast.success("Form duplicated", { description: `“${copy.title}” is a new draft.` });
+    } catch (e) {
+      toast.error("Couldn't duplicate the form", { description: errorText(e) });
+    }
+  }
+
+  async function download(id: string) {
+    try {
+      downloadFormJson((await api.getForm(id)).definition);
+    } catch (e) {
+      toast.error("Couldn't download the JSON", { description: errorText(e) });
+    }
+  }
+
+  async function importFile(file: File | undefined) {
+    if (!file) return;
+    setImporting(true);
+    try {
+      const created = await importFormJson(file);
+      qc.invalidateQueries({ queryKey: keys.forms });
+      toast.success("Form imported", { description: `“${created.title}” is a new draft.` });
+      router.push(`/forms/${created.id}/edit`);
+    } catch (e) {
+      toast.error("Couldn't import the form", { description: e instanceof Error && !("status" in e) ? e.message : errorText(e) });
+    } finally {
+      setImporting(false);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  }
   const rows = [...(forms.data ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   return (
@@ -287,12 +331,19 @@ export function FormList() {
         title="Forms"
         description="Drafts are waiting for review. Published forms can be filled in."
         actions={
-          <Button asChild className="h-10">
-            <Link href="/documents/new">
-              <FilePlus2 />
-              Upload document
-            </Link>
-          </Button>
+          <>
+            <input ref={fileInput} type="file" accept=".json,application/json" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => importFile(e.target.files?.[0])} />
+            <Button variant="secondary" className="h-10" loading={importing} onClick={() => fileInput.current?.click()}>
+              {!importing && <FileUp />}
+              Import JSON
+            </Button>
+            <Button asChild className="h-10">
+              <Link href="/documents/new">
+                <FilePlus2 />
+                Upload document
+              </Link>
+            </Button>
+          </>
         }
       />
       <div className="px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
@@ -318,6 +369,12 @@ export function FormList() {
               </IconAction>
               <IconAction label="Edit form" href={`/forms/${f.id}/edit`}>
                 <SquarePen />
+              </IconAction>
+              <IconAction label="Duplicate form" onClick={() => duplicate(f.id)}>
+                <CopyPlus />
+              </IconAction>
+              <IconAction label="Download JSON" onClick={() => download(f.id)}>
+                <Download />
               </IconAction>
               <IconAction label="Delete form" danger onClick={() => ask({ kind: "form", id: f.id, name: f.title })}>
                 <Trash2 />

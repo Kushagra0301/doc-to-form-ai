@@ -27,6 +27,7 @@ Tokens live in `web/src/app/globals.css`. `:root` is light, `.dark` on `<html>` 
 | `--ground` / `--surface` | `#FFFFFF` | `#0F0F0F` / `#171717` | Page and panels |
 | `--surface-2` | `#F3F3F1` | `#222221` | Hover rows, active nav, skeletons |
 | `--band` | `#F3F3EA` | `#1B1C17` | The olive-cream band at the top of a page |
+| `--desk` / `--paper` | `#EBEADF` / `#FFFEFA` | `#1D1E18` / `#272721` | The editor's document panel: a warm desk with the document on paper, so it never looks like the form beside it |
 | `--card-muted` | `#F3F3F1` | `#1D1D1C` | Cards in a finished column (Published) |
 | `--rule` / `--rule-strong` | `#DCDCD7` / `#C4C4BD` | `#2C2C2A` / `#43433F` | Borders, chart hatching |
 | `--ink` / `--ink-2` / `--ink-3` | `#161616` / `#565656` / `#8A8A86` | `#F2F2EE` / `#B0B0AA` / `#85857F` | Text |
