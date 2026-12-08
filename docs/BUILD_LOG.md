@@ -409,3 +409,13 @@ Checked on the live site in a fresh tab:
 - Preview opened in a new tab. A target of 500 and an actual of 540 showed a variance of 8 in the read-only calculated cell.
 
 The fresh analysis added one more draft form on live (the list now has 13). Three unanalysed copies of `Penspace_Mobile_Release_Readiness_Review.pdf` from 7 Dec are also on the Documents page; they weren't uploaded in this session.
+
+## Step 34: Calculated as its own type, ready-made formulas, drag everywhere (8 Dec 2026)
+
+Kushagra pointed out that a Number question carried a "Work it out from other answers" switch with a raw formula box, which is confusing: a number box should take only typed numbers, and a calculated answer should be something you choose and build without knowing the formula language.
+
+- Calculated is now its own entry in the answer type list for questions and table columns, and a Calculated button sits under Add question. Number no longer offers a formula. The stored form is unchanged (a number with a formula), so the API, the AI prompt, the validator and the renderer need nothing new.
+- `lib/formula-recipes.ts` has twelve ready-made calculations: add up, subtract, multiply, divide, average, change in %, percentage of, total of a table column, age from a date of birth, years or days between two dates, and days since a date. Each builds a formula from the answers picked, with optional rounding, and `read()` recognises a formula one of them (or the AI) wrote, so the AI's `round((actual - target) / target * 100, 1)` opens as "Change in %" with Target and Actual picked and 1 decimal place.
+- `formula-builder.tsx` shows: what to work out, a list per answer it needs (in a table, the row's columns come first, marked "this row"), toggle chips for add up and average, the rounding, and the formula it made with "Edit it yourself" for anything else. "Change in %" and "Age" guess their answers from the labels (target/actual, date of birth).
+- Dragging: sections, table columns and choices can now be dragged by a grip, like questions already could (`sortable.tsx`). A question's menu has "Move to section". The arrow buttons and Move up / Move down stay for anyone not using a mouse.
+- Checked on the local API: the variance column read back as Change in %; switching to Subtract and picking Actual and Target gave `actual - target`; switching back guessed Target and Actual; a question changed to Calculated with Add up saved `forecast_revenue_next_q + year` with no issues; a Calculated question added from the presets moved to Sign-off; a column and a whole section moved by mouse drag. Every recipe round-trips through `read()` with and without rounding. Type-check, lint and build pass. The test edits were undone.

@@ -1,4 +1,5 @@
 import {
+  Calculator,
   AlignLeft,
   Calendar,
   CalendarClock,
@@ -49,6 +50,7 @@ export const PRESETS: Preset[] = [
   { key: "short", label: "Short answer", icon: Type, group: "Basic", field: { type: "text", label: "Short answer", required: false, validation: { maxLength: 200 } } },
   { key: "paragraph", label: "Paragraph", icon: AlignLeft, group: "Basic", field: { type: "textarea", label: "Paragraph", required: false, validation: { maxLength: 2000 } } },
   { key: "number", label: "Number", icon: Hash, group: "Basic", field: { type: "number", label: "Number", required: false } },
+  { key: "calculated", label: "Calculated", icon: Calculator, group: "Basic", field: { type: "number", label: "Calculated", required: false, formula: "" } },
   { key: "date", label: "Date", icon: Calendar, group: "Basic", field: { type: "date", label: "Date", required: false } },
   { key: "yes_no", label: "Yes / No", icon: ThumbsUp, group: "Basic", field: { type: "radio", label: "Yes or no question", required: false, options: yesNo } },
   {

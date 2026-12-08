@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUp, Calculator, ChevronDown, FileSearch, Plus, Trash2, X } from "lucide-react";
-import { checkFormula } from "@/lib/formula";
+import { ArrowUp, ChevronDown, FileSearch, Plus, Trash2, X } from "lucide-react";
 import { CONTROL_GROUPS, CONTROLS } from "@/lib/controls";
 import { FIELD_TYPES, COLUMN_TYPES, type ColumnType, type FieldType, type FormField, type ValidationIssue } from "@/lib/form-schema";
 import { findField, slug, useEditor } from "@/lib/editor-store";
 import { Input, Label, NativeSelect, Switch, Textarea } from "@/components/ui/inputs";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { FormulaBuilder } from "./formula-builder";
+import { SortableItem, SortableList } from "./sortable";
 
 const COLUMN_LABELS: Record<ColumnType, string> = {
   text: "Text",
@@ -61,9 +62,21 @@ export function FieldEditor({
       fn(x.validation);
     });
 
+  // "Calculated" is a number worked out from a formula. It is listed as its own type so a plain
+  // Number box only ever takes typed numbers.
+  const calculated = f.type === "number" && f.formula != null;
+
   // Switching type adds what the new type needs but keeps the rest, so switching back loses nothing.
-  function changeType(type: FieldType) {
+  function changeType(choice: FieldType | "calculated") {
     edit((x) => {
+      if (choice === "calculated") {
+        x.type = "number";
+        x.formula ??= "";
+        x.required = false;
+        return;
+      }
+      const type = choice;
+      x.formula = null;
       x.type = type;
       const t = CONTROLS[type];
       if (t.hasOptions && !x.options?.length)
@@ -81,8 +94,8 @@ export function FieldEditor({
     });
   }
 
-  const hasRules = info.hasRange || info.hasLength || info.hasPattern || info.hasChecklistRule || info.hasDateRange || info.hasSelectionCount;
-  const hasMore = info.hasPlaceholder || (!info.isStatic && !info.hasColumns && f.type !== "signature");
+  const hasRules = !calculated && (info.hasRange || info.hasLength || info.hasPattern || info.hasChecklistRule || info.hasDateRange || info.hasSelectionCount);
+  const hasMore = !calculated && (info.hasPlaceholder || (!info.isStatic && !info.hasColumns && f.type !== "signature"));
   const v = f.validation ?? {};
 
   return (
@@ -106,14 +119,21 @@ export function FieldEditor({
           </Row>
         )}
         <Row label="Answer type" htmlFor={id("type")}>
-          <NativeSelect id={id("type")} value={f.type} onChange={(e) => changeType(e.target.value as FieldType)}>
+          <NativeSelect id={id("type")} value={calculated ? "calculated" : f.type} onChange={(e) => changeType(e.target.value as FieldType | "calculated")}>
             {CONTROL_GROUPS.map((g) => (
               <optgroup key={g} label={g}>
-                {FIELD_TYPES.filter((t) => CONTROLS[t].group === g).map((t) => (
+                {FIELD_TYPES.filter((t) => CONTROLS[t].group === g).flatMap((t) => [
                   <option key={t} value={t}>
                     {CONTROLS[t].label}
-                  </option>
-                ))}
+                  </option>,
+                  ...(t === "number"
+                    ? [
+                        <option key="calculated" value="calculated">
+                          Calculated
+                        </option>,
+                      ]
+                    : []),
+                ])}
               </optgroup>
             ))}
           </NativeSelect>
@@ -130,7 +150,7 @@ export function FieldEditor({
               onChange={(e) => edit((x) => void (x.description = e.target.value || null))}
             />
           </Row>
-          {!f.formula && (
+          {!calculated && (
             <label className="flex w-fit items-center gap-3 text-[13px] font-medium">
               <Switch checked={f.required} onCheckedChange={(v) => edit((x) => void (x.required = v))} />
               Required
@@ -139,16 +159,15 @@ export function FieldEditor({
         </>
       )}
 
-      {f.type === "number" && (
-        <FormulaBox
+      {calculated && (
+        <FormulaBuilder
           id={id("formula")}
           fieldId={f.id}
-          value={f.formula}
-          example="years(date_of_birth, today())"
+          value={f.formula ?? ""}
           onChange={(formula) =>
             edit((x) => {
               x.formula = formula;
-              if (formula !== null) x.required = false;
+              x.required = false;
             })
           }
         />
@@ -361,30 +380,38 @@ function PatternPicker({ id, value, onChange }: { id: string; value: string; onC
 type Option = { value: string; label: string };
 
 function OptionsEditor({ options, onChange }: { options: Option[]; onChange: (fn: (o: Option[]) => void) => void }) {
+  const ids = stableIds(options.map((o) => o.value));
   return (
     <div className="space-y-1.5">
-      {options.map((o, i) => (
-        <div key={i} className="flex items-center gap-1">
-          <Input
-            aria-label={`Choice ${i + 1}`}
-            value={o.label}
-            onChange={(e) =>
-              onChange((opts) => {
-                const old = opts[i];
-                // Keep the stored value in step with the label until someone saves answers against it.
-                if (old.value === slug(old.label) || old.value.startsWith("option_")) old.value = slug(e.target.value);
-                old.label = e.target.value;
-              })
-            }
-          />
-          <IconBtn label="Move choice up" disabled={i === 0} onClick={() => onChange((opts) => void opts.splice(i - 1, 0, opts.splice(i, 1)[0]))}>
-            <ArrowUp />
-          </IconBtn>
-          <IconBtn label="Remove choice" danger onClick={() => onChange((opts) => void opts.splice(i, 1))}>
-            <X />
-          </IconBtn>
-        </div>
-      ))}
+      <SortableList ids={ids} onMove={(from, to) => onChange((opts) => void opts.splice(to, 0, opts.splice(from, 1)[0]))}>
+        {options.map((o, i) => (
+          <SortableItem key={ids[i]} id={ids[i]} label={`Drag to reorder choice ${o.label || i + 1}`} className="flex items-center gap-1">
+            {(handle) => (
+              <>
+                {handle}
+                <Input
+                  aria-label={`Choice ${i + 1}`}
+                  value={o.label}
+                  onChange={(e) =>
+                    onChange((opts) => {
+                      const old = opts[i];
+                      // Keep the stored value in step with the label until someone saves answers against it.
+                      if (old.value === slug(old.label) || old.value.startsWith("option_")) old.value = slug(e.target.value);
+                      old.label = e.target.value;
+                    })
+                  }
+                />
+                <IconBtn label="Move choice up" disabled={i === 0} onClick={() => onChange((opts) => void opts.splice(i - 1, 0, opts.splice(i, 1)[0]))}>
+                  <ArrowUp />
+                </IconBtn>
+                <IconBtn label="Remove choice" danger onClick={() => onChange((opts) => void opts.splice(i, 1))}>
+                  <X />
+                </IconBtn>
+              </>
+            )}
+          </SortableItem>
+        ))}
+      </SortableList>
       <Button
         variant="ghost"
         size="sm"
@@ -406,112 +433,141 @@ function OptionsEditor({ options, onChange }: { options: Option[]; onChange: (fn
 function ColumnsEditor({ field: f, edit }: { field: FormField; edit: (fn: (x: FormField) => void) => void }) {
   const cols = f.columns ?? [];
   const editCols = (fn: (c: NonNullable<FormField["columns"]>) => void) => edit((x) => fn((x.columns ??= [])));
+  const ids = stableIds(cols.map((c) => c.id));
   return (
     <div className="space-y-2">
-      {cols.map((c, i) => (
-        <div key={i} className="space-y-2 rounded-[var(--radius-control)] border border-rule p-2.5">
-          <div className="flex items-center gap-1">
-            <Input
-              aria-label={`Column ${i + 1} name`}
-              value={c.label}
-              onChange={(e) =>
-                editCols((cs) => {
-                  if (cs[i].id === slug(cs[i].label) || cs[i].id.startsWith("column_")) cs[i].id = slug(e.target.value);
-                  cs[i].label = e.target.value;
-                })
-              }
-            />
-            <IconBtn label="Move column left" disabled={i === 0} onClick={() => editCols((cs) => void cs.splice(i - 1, 0, cs.splice(i, 1)[0]))}>
-              <ArrowUp />
-            </IconBtn>
-            <IconBtn label="Remove column" danger onClick={() => editCols((cs) => void cs.splice(i, 1))}>
-              <Trash2 />
-            </IconBtn>
-          </div>
-          <div className="flex items-center gap-2">
-            <NativeSelect
-              aria-label={`Column ${i + 1} type`}
-              value={c.type}
-              onChange={(e) =>
-                editCols((cs) => {
-                  cs[i].type = e.target.value as ColumnType;
-                  if (cs[i].type === "dropdown" && !cs[i].options?.length) cs[i].options = [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }];
-                })
-              }
-              className="h-8 flex-1 text-[13px]"
+      <SortableList ids={ids} onMove={(from, to) => editCols((cs) => void cs.splice(to, 0, cs.splice(from, 1)[0]))}>
+        {cols.map((c, i) => {
+          const calc = c.type === "number" && c.formula != null;
+          return (
+            <SortableItem
+              key={ids[i]}
+              id={ids[i]}
+              label={`Drag to reorder column ${c.label || i + 1}`}
+              className="space-y-2 rounded-[var(--radius-control)] border border-rule bg-surface p-2.5"
             >
-              {COLUMN_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {COLUMN_LABELS[t]}
-                </option>
-              ))}
-            </NativeSelect>
-            {c.type !== "static" && !c.formula && (
-              <label className="flex items-center gap-2 text-[12px]">
-                <Switch checked={c.required} onCheckedChange={(v) => editCols((cs) => void (cs[i].required = v))} />
-                Required
-              </label>
-            )}
-          </div>
-          {c.type === "number" && (
-            <FormulaBox
-              id={`${f.id}-col-${i}-formula`}
-              fieldId={f.id}
-              columnId={c.id}
-              compact
-              value={c.formula}
-              example="actual - target"
-              onChange={(formula) =>
-                editCols((cs) => {
-                  cs[i].formula = formula;
-                  if (formula !== null) cs[i].required = false;
-                })
-              }
-            />
-          )}
-          {c.type === "dropdown" && (
-            <Input
-              aria-label={`Column ${i + 1} choices`}
-              className="h-8 text-[13px]"
-              placeholder="Choices, separated by commas"
-              defaultValue={(c.options ?? []).map((o) => o.label).join(", ")}
-              onBlur={(e) =>
-                editCols(
-                  (cs) =>
-                    void (cs[i].options = e.target.value
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean)
-                      .map((label) => ({ value: slug(label), label }))),
-                )
-              }
-            />
-          )}
-          {c.type === "static" && f.type === "table" && (f.fixedRows ?? []).length > 0 && (
-            <fieldset className="space-y-1">
-              <legend className="mb-1 text-[12px] text-ink-2">Text shown in each row</legend>
-              {(f.fixedRows ?? []).map((row, r) => (
-                <label key={r} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-2 text-[12px]">
-                  <span className="truncate text-ink-2" title={row}>
-                    {row}
-                  </span>
+              {(handle) => (
+                <>
+                <div className="flex items-center gap-1">
+                  {handle}
                   <Input
-                    className="h-8 text-[13px]"
-                    value={c.values?.[r] ?? ""}
+                    aria-label={`Column ${i + 1} name`}
+                    value={c.label}
                     onChange={(e) =>
                       editCols((cs) => {
-                        const vals = (cs[i].values ??= []);
-                        while (vals.length < r) vals.push("");
-                        vals[r] = e.target.value;
+                        if (cs[i].id === slug(cs[i].label) || cs[i].id.startsWith("column_")) cs[i].id = slug(e.target.value);
+                        cs[i].label = e.target.value;
                       })
                     }
                   />
-                </label>
-              ))}
-            </fieldset>
-          )}
-        </div>
-      ))}
+                  <IconBtn label="Move column left" disabled={i === 0} onClick={() => editCols((cs) => void cs.splice(i - 1, 0, cs.splice(i, 1)[0]))}>
+                    <ArrowUp />
+                  </IconBtn>
+                  <IconBtn label="Remove column" danger onClick={() => editCols((cs) => void cs.splice(i, 1))}>
+                    <Trash2 />
+                  </IconBtn>
+                </div>
+                <div className="flex items-center gap-2">
+                  <NativeSelect
+                    aria-label={`Column ${i + 1} type`}
+                    value={calc ? "calculated" : c.type}
+                    onChange={(e) =>
+                      editCols((cs) => {
+                        if (e.target.value === "calculated") {
+                          cs[i].type = "number";
+                          cs[i].formula ??= "";
+                          cs[i].required = false;
+                          return;
+                        }
+                        cs[i].formula = null;
+                        cs[i].type = e.target.value as ColumnType;
+                        if (cs[i].type === "dropdown" && !cs[i].options?.length) cs[i].options = [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }];
+                      })
+                    }
+                    className="h-8 flex-1 text-[13px]"
+                  >
+                    {COLUMN_TYPES.flatMap((t) => [
+                      <option key={t} value={t}>
+                        {COLUMN_LABELS[t]}
+                      </option>,
+                      ...(t === "number"
+                        ? [
+                            <option key="calculated" value="calculated">
+                              Calculated
+                            </option>,
+                          ]
+                        : []),
+                    ])}
+                  </NativeSelect>
+                  {c.type !== "static" && !calc && (
+                    <label className="flex items-center gap-2 text-[12px]">
+                      <Switch checked={c.required} onCheckedChange={(v) => editCols((cs) => void (cs[i].required = v))} />
+                      Required
+                    </label>
+                  )}
+                </div>
+                {calc && (
+                  <FormulaBuilder
+                    id={`${f.id}-col-${i}-formula`}
+                    fieldId={f.id}
+                    columnId={c.id}
+                    compact
+                    value={c.formula ?? ""}
+                    onChange={(formula) =>
+                      editCols((cs) => {
+                        cs[i].formula = formula;
+                        cs[i].required = false;
+                      })
+                    }
+                  />
+                )}
+                {c.type === "dropdown" && (
+                  <Input
+                    aria-label={`Column ${i + 1} choices`}
+                    className="h-8 text-[13px]"
+                    placeholder="Choices, separated by commas"
+                    defaultValue={(c.options ?? []).map((o) => o.label).join(", ")}
+                    onBlur={(e) =>
+                      editCols(
+                        (cs) =>
+                          void (cs[i].options = e.target.value
+                            .split(",")
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                            .map((label) => ({ value: slug(label), label }))),
+                      )
+                    }
+                  />
+                )}
+                {c.type === "static" && f.type === "table" && (f.fixedRows ?? []).length > 0 && (
+                  <fieldset className="space-y-1">
+                    <legend className="mb-1 text-[12px] text-ink-2">Text shown in each row</legend>
+                    {(f.fixedRows ?? []).map((row, r) => (
+                      <label key={r} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-2 text-[12px]">
+                        <span className="truncate text-ink-2" title={row}>
+                          {row}
+                        </span>
+                        <Input
+                          className="h-8 text-[13px]"
+                          value={c.values?.[r] ?? ""}
+                          onChange={(e) =>
+                            editCols((cs) => {
+                              const vals = (cs[i].values ??= []);
+                              while (vals.length < r) vals.push("");
+                              vals[r] = e.target.value;
+                            })
+                          }
+                        />
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+                </>
+              )}
+            </SortableItem>
+          );
+        })}
+      </SortableList>
       <Button
         variant="ghost"
         size="sm"
@@ -563,91 +619,12 @@ export function IconBtn({
   );
 }
 
-// "Work it out from other answers": a formula instead of a typed answer (see lib/formula.ts).
-// Lists the names the formula can use and says at once what's wrong with it.
-function FormulaBox({
-  id,
-  fieldId,
-  columnId,
-  value,
-  example,
-  compact,
-  onChange,
-}: {
-  id: string;
-  fieldId: string;
-  columnId?: string;
-  value?: string | null;
-  example: string;
-  compact?: boolean;
-  onChange: (formula: string | null) => void;
-}) {
-  const def = useEditor((s) => s.definition)!;
-  const [text, setText] = useState(value ?? "");
-  const on = value != null;
-
-  const fields = def.sections.flatMap((s) => s.fields);
-  const table = columnId ? fields.find((x) => x.id === fieldId) : undefined;
-  // Names a formula can use: number and date fields, and in a table the row's other number and date columns.
-  const usable = [
-    ...(table?.columns ?? []).filter((c) => c.id !== columnId && (c.type === "number" || c.type === "date")).map((c) => ({ name: c.id, label: c.label })),
-    ...fields.filter((x) => x.id !== fieldId && (x.type === "number" || x.type === "date")).map((x) => ({ name: x.id, label: x.label })),
-    ...fields
-      .filter((x) => x.id !== fieldId && x.columns)
-      .flatMap((x) => x.columns!.filter((c) => c.type === "number").map((c) => ({ name: `sum(${x.id}.${c.id})`, label: `Total of ${c.label}` }))),
-  ];
-  const names = new Set([...fields.map((x) => x.id), ...(table?.columns ?? []).map((c) => c.id)]);
-  const tableColumns = new Set(fields.flatMap((x) => (x.columns ?? []).map((c) => `${x.id}.${c.id}`)));
-  const problem = on && text.trim() ? checkFormula(text, names, tableColumns) : null;
-
-  function set(next: string) {
-    setText(next);
-    onChange(next.trim() ? next : "");
-  }
-
-  return (
-    <div className={cn("space-y-2", !compact && "rounded-[var(--radius-control)] border border-rule p-3")}>
-      <label className={cn("flex w-fit items-center gap-3", compact ? "text-[12px]" : "text-[13px] font-medium")}>
-        <Switch checked={on} onCheckedChange={(v) => onChange(v ? text || "" : null)} />
-        <Calculator className="size-3.5 text-ink-2" aria-hidden />
-        Work it out from other answers
-      </label>
-      {on && (
-        <>
-          <Input
-            id={id}
-            aria-label="Formula"
-            value={text}
-            placeholder={example}
-            spellCheck={false}
-            onChange={(e) => set(e.target.value)}
-            aria-invalid={!!problem || undefined}
-            className={cn("font-mono text-[13px]", compact && "h-8")}
-          />
-          {problem ? (
-            <p className="text-[12px] text-danger">{problem}</p>
-          ) : (
-            <p className="text-[12px] text-ink-3">
-              Use + - * / and brackets, and today(), years(a, b), days(a, b), round(x, 1), min, max or sum(table.column).
-            </p>
-          )}
-          {usable.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {usable.slice(0, 12).map((u) => (
-                <button
-                  key={u.name}
-                  type="button"
-                  title={u.label}
-                  onClick={() => set(`${text}${text && !/[\s(+\-*/,]$/.test(text) ? " " : ""}${u.name}`)}
-                  className="rounded-md border border-rule px-1.5 py-0.5 font-mono text-[11px] text-ink-2 hover:border-rule-strong hover:text-ink"
-                >
-                  {u.name}
-                </button>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  );
+// Ids for drag and drop: the items' own ids, made unique if two happen to match.
+function stableIds(raw: string[]) {
+  const seen = new Map<string, number>();
+  return raw.map((id) => {
+    const n = seen.get(id) ?? 0;
+    seen.set(id, n + 1);
+    return n ? `${id}~${n}` : id || "item";
+  });
 }

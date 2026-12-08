@@ -12,7 +12,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, CircleAlert, Copy, EllipsisVertical, GripVertical, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Calculator, Check, ChevronDown, CornerDownRight, ChevronsDownUp, ChevronsUpDown, CircleAlert, Copy, EllipsisVertical, GripVertical, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { CONTROLS } from "@/lib/controls";
 import { PRESET_GROUPS, PRESETS, fromPreset, type Preset } from "@/lib/presets";
 import type { FormField, FormSection, ValidationIssue } from "@/lib/form-schema";
@@ -21,8 +21,9 @@ import { useReview } from "@/lib/review";
 import { cn } from "@/lib/utils";
 import { undoToast } from "@/components/ui/action";
 import { Button } from "@/components/ui/button";
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { FieldEditor, IconBtn } from "./field-editor";
+import { SortableItem, SortableList } from "./sortable";
 
 // The form itself: sections and their fields, in order. Selecting a field opens its settings in place.
 export function Outline({
@@ -83,19 +84,32 @@ export function Outline({
         </div>
       )}
 
-      {def.sections.map((s, i) => (
-        <SectionCard
-          key={s.id}
-          open={isOpen(s.id)}
-          onToggle={() => toggle(s.id)}
-          section={s}
-          index={i}
-          count={def.sections.length}
-          issues={issues.filter((x) => x.path.startsWith(`sections[${i}]`))}
-          onRegenerate={() => onRegenerate(s)}
-          onShowSource={onShowSource}
-        />
-      ))}
+      <SortableList ids={def.sections.map((s) => s.id)} onMove={(from, to) => update((d) => void (d.sections = arrayMove(d.sections, from, to)))}>
+        <div className="space-y-4">
+          {def.sections.map((s, i) => (
+            <SortableItem
+              key={s.id}
+              id={s.id}
+              label={`Drag to reorder section ${s.title || "Untitled section"}. Or use Move up and Move down in its menu.`}
+              handleClassName="mt-0.5 opacity-0 transition-opacity group-hover/section:opacity-100 focus-visible:opacity-100"
+            >
+              {(handle) => (
+                <SectionCard
+                  handle={def.sections.length > 1 ? handle : null}
+                  open={isOpen(s.id)}
+                  onToggle={() => toggle(s.id)}
+                  section={s}
+                  index={i}
+                  count={def.sections.length}
+                  issues={issues.filter((x) => x.path.startsWith(`sections[${i}]`))}
+                  onRegenerate={() => onRegenerate(s)}
+                  onShowSource={onShowSource}
+                />
+              )}
+            </SortableItem>
+          ))}
+        </div>
+      </SortableList>
 
       <Button
         variant="secondary"
@@ -114,6 +128,7 @@ export function Outline({
 }
 
 function SectionCard({
+  handle,
   open,
   onToggle,
   section: s,
@@ -123,6 +138,7 @@ function SectionCard({
   onRegenerate,
   onShowSource,
 }: {
+  handle: React.ReactNode;
   open: boolean;
   onToggle: () => void;
   section: FormSection;
@@ -174,7 +190,8 @@ function SectionCard({
       aria-label={s.title || "Untitled section"}
       data-section={s.id}
     >
-      <header className="flex items-start gap-1 py-2.5 pr-2 pl-1">
+      <header className="group/section flex items-start gap-0.5 py-2.5 pr-2 pl-0.5">
+        {handle}
         <IconBtn label={open ? "Collapse section" : "Expand section"} onClick={onToggle} className="mt-0.5">
           <ChevronDown className={cn("transition-transform", !open && "-rotate-90")} />
         </IconBtn>
@@ -288,6 +305,17 @@ function SectionCard({
                     issues={issues.filter((x) => x.path.startsWith(`sections[${index}].fields[${fi}]`))}
                     onShowSource={onShowSource}
                     onMove={(to) => editSection((sec) => void (sec.fields = arrayMove(sec.fields, fi, to)))}
+                    otherSections={def.sections.filter((x) => x.id !== s.id).map((x) => ({ id: x.id, title: x.title || "Untitled section" }))}
+                    onMoveToSection={(target) => {
+                      update((d) => {
+                        const from = d.sections.find((x) => x.id === s.id);
+                        const to = d.sections.find((x) => x.id === target);
+                        if (!from || !to) return;
+                        const [moved] = from.fields.splice(from.fields.findIndex((x) => x.id === f.id), 1);
+                        to.fields.push(moved);
+                      });
+                      select({ kind: "field", sectionId: target, fieldId: f.id });
+                    }}
                     onDuplicate={() => {
                       const copy = { ...structuredClone(f), id: uniqueId(def, f.id), label: `${f.label} (copy)` };
                       editSection((sec) => void sec.fields.splice(fi + 1, 0, copy));
@@ -321,6 +349,8 @@ function FieldRow({
   issues,
   onShowSource,
   onMove,
+  otherSections,
+  onMoveToSection,
   onDuplicate,
   onDelete,
 }: {
@@ -331,13 +361,16 @@ function FieldRow({
   issues: ValidationIssue[];
   onShowSource: (ref: string) => void;
   onMove: (to: number) => void;
+  otherSections: { id: string; title: string }[];
+  onMoveToSection: (sectionId: string) => void;
   onDuplicate: () => void;
   onDelete: () => void;
 }) {
   const select = useEditor((s) => s.select);
   const selected = useEditor((s) => s.selection?.kind === "field" && s.selection.fieldId === f.id);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: f.id });
-  const info = CONTROLS[f.type];
+  const calculated = f.type === "number" && f.formula != null;
+  const info = calculated ? { ...CONTROLS.number, label: "Calculated", icon: Calculator } : CONTROLS[f.type];
   const Icon = info.icon;
   const title = f.type === "static_text" ? f.content || "Text block" : f.label || "Untitled question";
 
@@ -358,7 +391,7 @@ function FieldRow({
           {...attributes}
           {...listeners}
           aria-label={`Drag to reorder ${title}. Or use Move up and Move down in its menu.`}
-          className="grid h-10 w-6 shrink-0 cursor-grab place-items-center text-ink-3 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing"
+          className="grid h-10 w-6 shrink-0 cursor-grab touch-none place-items-center text-ink-3 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing"
         >
           <GripVertical className="size-4" />
         </button>
@@ -399,6 +432,18 @@ function FieldRow({
               <Copy />
               Duplicate
             </MenuItem>
+            {otherSections.length > 0 && (
+              <>
+                <MenuSeparator />
+                <MenuLabel>Move to section</MenuLabel>
+                {otherSections.map((x) => (
+                  <MenuItem key={x.id} onSelect={() => onMoveToSection(x.id)}>
+                    <CornerDownRight />
+                    <span className="max-w-56 truncate">{x.title}</span>
+                  </MenuItem>
+                ))}
+              </>
+            )}
             <MenuSeparator />
             <MenuItem danger onSelect={onDelete}>
               <Trash2 />

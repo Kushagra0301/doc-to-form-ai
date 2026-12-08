@@ -63,7 +63,7 @@ Buttons: one primary action per area. Labels are a verb plus an object: "Upload 
 
 Quiet and fast, exponential ease-out (`cubic-bezier(0.16, 1, 0.3, 1)`), 120-200ms.
 - Buttons darken on hover and press down 1px on click.
-- Draggable rows lift with a shadow while dragged; others slide out of the way.
+- Draggable rows lift with a shadow while dragged; others slide out of the way. Sections, questions, table columns and choices all drag by a grip, which keeps the inputs inside them clickable; the grip also works from the keyboard (Space, arrow keys, Space), and Move up / Move down stay in the menus.
 - The highlighter wash fades in over 250ms when a field is selected. This is the one authored moment.
 - Analysis progress steps tick in one by one.
 - Every button that calls the server answers: spinner (and no second click), then a tick and a word, or a shake when it fails. Greyed-out buttons say why. Removals that are safe to take back show Undo. One version of each, in `components/ui/action.tsx`.
