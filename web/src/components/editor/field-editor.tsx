@@ -404,6 +404,15 @@ const FORMATS = [
 function PatternPicker({ id, value, onChange }: { id: string; value: string; onChange: (pattern: string, message?: string | null) => void }) {
   const known = FORMATS.find((x) => x.pattern === value);
   const [custom, setCustom] = useState(!known);
+  const [sample, setSample] = useState("");
+  // Checked here as it is typed; the server checks it again when the form is saved and published.
+  let invalid: string | null = null;
+  try {
+    if (value) new RegExp(value);
+  } catch (e) {
+    invalid = e instanceof Error ? e.message.replace(/^Invalid regular expression: /, "") : "Not a valid pattern.";
+  }
+  const matches = !invalid && value && sample ? new RegExp(value).test(sample) : null;
   return (
     <div className="space-y-2">
       <NativeSelect
@@ -421,16 +430,37 @@ function PatternPicker({ id, value, onChange }: { id: string; value: string; onC
             {x.label}
           </option>
         ))}
-        <option value="custom">Custom pattern</option>
+        <option value="custom">Custom (regular expression)</option>
       </NativeSelect>
-      {custom && (
-        <Input
-          aria-label="Custom pattern"
-          className="font-mono text-[12px]"
-          placeholder="^[A-Z]{3}-[0-9]{4}$"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        />
+      {(custom || value) && (
+        <>
+          <Input
+            aria-label="Regular expression"
+            aria-invalid={!!invalid}
+            className="font-mono text-[12px]"
+            placeholder="^[A-Z]{3}-[0-9]{4}$"
+            value={value}
+            readOnly={!custom}
+            onChange={(e) => onChange(e.target.value)}
+          />
+          {invalid ? (
+            <p className="text-[12px] text-danger">This isn&apos;t a valid regular expression: {invalid}</p>
+          ) : (
+            custom && (
+              <p className="text-[12px] text-ink-3">
+                Start with ^ and end with $ to check the whole answer. Set the message people see under Error messages.
+              </p>
+            )
+          )}
+          {value && !invalid && (
+            <div className="flex items-center gap-2">
+              <Input aria-label="Try an answer" placeholder="Try an answer" value={sample} onChange={(e) => setSample(e.target.value)} className="h-8 min-w-0 flex-1 text-[13px]" />
+              {matches !== null && (
+                <span className={cn("shrink-0 text-[12px] font-medium", matches ? "text-success" : "text-danger")}>{matches ? "Accepted" : "Refused"}</span>
+              )}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

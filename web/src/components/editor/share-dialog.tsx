@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Dialog } from "radix-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Users, X } from "lucide-react";
+import { Check, Link2, Users, X } from "lucide-react";
+import { useCopied } from "@/components/ui/action";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/queries";
 import type { FillAccess, FormAccess } from "@/lib/form-schema";
@@ -41,13 +42,20 @@ function detailText(action: string, detail: string) {
 export function ShareButton({ formId }: { formId: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>
-        <Button variant="secondary" className="hidden sm:inline-flex">
-          <Users />
-          Share
-        </Button>
-      </Dialog.Trigger>
+    <>
+      <Button variant="secondary" className="hidden sm:inline-flex" onClick={() => setOpen(true)}>
+        <Users />
+        Share
+      </Button>
+      <ShareDialog formId={formId} open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
+// The dialog on its own, so the forms list can open it from a row.
+export function ShareDialog({ formId, open, onOpenChange }: { formId: string | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 data-[state=open]:animate-[fade-in_150ms_ease-out]" />
         <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[85vh] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[var(--radius-panel)] border border-rule bg-surface p-5 shadow-[var(--shadow-float)] data-[state=open]:animate-[fade-in_150ms_ease-out]">
@@ -59,10 +67,28 @@ export function ShareButton({ formId }: { formId: string }) {
             <X className="size-4" />
             <span className="sr-only">Close</span>
           </Dialog.Close>
-          {open && <SharePanel formId={formId} onDone={() => setOpen(false)} />}
+          {open && formId && <SharePanel formId={formId} onDone={() => onOpenChange(false)} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+// The address people open to fill the form in, with a button that copies it.
+function CopyLink({ formId }: { formId: string }) {
+  const { copied, copy } = useCopied();
+  const url = typeof window === "undefined" ? `/forms/${formId}` : `${window.location.origin}/forms/${formId}`;
+  return (
+    <div className="mt-2 flex gap-2">
+      <label htmlFor="fill-link" className="sr-only">
+        Link to fill it in
+      </label>
+      <Input id="fill-link" readOnly value={url} onFocus={(e) => e.target.select()} className="min-w-0 flex-1 text-[13px] text-ink-2" />
+      <Button variant="secondary" onClick={() => copy(url)} className="w-32">
+        {copied ? <Check className="text-success" /> : <Link2 />}
+        {copied ? "Copied" : "Copy link"}
+      </Button>
+    </div>
   );
 }
 
@@ -159,6 +185,7 @@ function ShareForm({ formId, saved, onDone }: { formId: string; saved: FormAcces
           ))}
         </NativeSelect>
         <p className="mt-1.5 text-[12px] text-ink-2">{fill.help} Only published forms can be filled in.</p>
+        <CopyLink formId={formId} />
       </section>
 
       <section>

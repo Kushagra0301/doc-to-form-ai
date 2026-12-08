@@ -54,9 +54,9 @@ const base = {
 
 export const CONTROLS: Record<FieldType, ControlInfo> = {
   text: { ...base, label: "Text", icon: Type, group: "Text", hasPlaceholder: true, hasLength: true, hasPattern: true },
-  textarea: { ...base, label: "Long text", icon: AlignLeft, group: "Text", hasPlaceholder: true, hasLength: true },
+  textarea: { ...base, label: "Long text", icon: AlignLeft, group: "Text", hasPlaceholder: true, hasLength: true, hasPattern: true },
   rich_text: { ...base, label: "Rich text", icon: TextQuote, group: "Text", hasPlaceholder: true, hasLength: true },
-  email: { ...base, label: "Email", icon: Mail, group: "Text", hasPlaceholder: true, hasLength: true },
+  email: { ...base, label: "Email", icon: Mail, group: "Text", hasPlaceholder: true, hasLength: true, hasPattern: true },
   phone: { ...base, label: "Phone", icon: Phone, group: "Text", hasPlaceholder: true, hasLength: true, hasPattern: true },
   number: { ...base, label: "Number", icon: Hash, group: "Number & date", hasPlaceholder: true, hasRange: true },
   date: { ...base, label: "Date", icon: Calendar, group: "Number & date", hasDateRange: true },

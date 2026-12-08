@@ -5,7 +5,8 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, CopyPlus, Loader2, Download, Eye, FilePlus2, FileUp, Files, ListChecks, RotateCw, Search, SquarePen, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronsUpDown, CopyPlus, Loader2, Download, Eye, FilePlus2, FileUp, Files, ListChecks, RotateCw, Search, SquarePen, Trash2, Users } from "lucide-react";
+import { ShareDialog } from "@/components/editor/share-dialog";
 import { api } from "@/lib/api";
 import { downloadFormJson, duplicateForm, importFormJson } from "@/lib/form-json";
 import { useShake } from "@/components/ui/action";
@@ -19,12 +20,16 @@ import { ConfirmDialog } from "@/components/ui/menu";
 import { PageHeader } from "@/components/page-header";
 
 // One column of a list: header text, how to render the cell, and whether it hides on small screens.
+// A column with sortBy can be sorted by clicking its header.
 interface Col<T> {
   key: string;
   header: string;
   cell: (row: T) => React.ReactNode;
   className?: string;
+  sortBy?: (row: T) => string | number;
 }
+
+type Sort = { key: string; desc: boolean } | null;
 
 // A table on wide screens and stacked cards on phones, with search, empty, loading and error states.
 function List<T extends { id: string }>({
@@ -54,7 +59,22 @@ function List<T extends { id: string }>({
   empty: React.ReactNode;
 }) {
   const [q, setQ] = useState("");
-  const shown = useMemo(() => rows.filter((r) => search(r).toLowerCase().includes(q.trim().toLowerCase())), [rows, q, search]);
+  // null keeps the order the page chose (newest first).
+  const [sort, setSort] = useState<Sort>(null);
+  const sortable = useMemo(() => [{ key: "name", header: "Name", sortBy: (r: T) => primary(r).toLowerCase() }, ...cols.filter((c) => c.sortBy)], [cols, primary]);
+  const shown = useMemo(() => {
+    const found = rows.filter((r) => search(r).toLowerCase().includes(q.trim().toLowerCase()));
+    const by = sort && sortable.find((c) => c.key === sort.key)?.sortBy;
+    if (!by || !sort) return found;
+    return [...found].sort((a, b) => {
+      const x = by(a), y = by(b);
+      const order = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
+      return sort.desc ? -order : order;
+    });
+  }, [rows, q, search, sort, sortable]);
+  // Click once for A to Z (or smallest first), again to reverse, a third time for the default order.
+  const toggle = (key: string) =>
+    setSort((s) => (s?.key !== key ? { key, desc: key === "updated" || key === "date" } : s.desc === (key === "updated" || key === "date") ? { key, desc: !s.desc } : null));
 
   if (loading)
     return (
@@ -83,7 +103,8 @@ function List<T extends { id: string }>({
 
   return (
     <div>
-      <label className="mb-4 flex h-10 max-w-sm items-center gap-2.5 rounded-[var(--radius-control)] border border-rule px-3 focus-within:border-ink">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <label className="flex h-10 w-full max-w-sm items-center gap-2.5 rounded-[var(--radius-control)] border border-rule px-3 focus-within:border-ink">
         <Search className="size-4 shrink-0 text-ink-2" />
         <span className="sr-only">Search</span>
         <input
@@ -94,6 +115,29 @@ function List<T extends { id: string }>({
           className="h-full min-w-0 flex-1 bg-transparent text-[14px] placeholder:text-ink-3 focus:outline-none"
         />
       </label>
+      {/* Phones have no table headers to click, so they get a menu. */}
+      <label className="flex items-center gap-2 text-[13px] text-ink-2 md:hidden">
+        Sort by
+        <select
+          value={sort ? `${sort.key}:${sort.desc ? "desc" : "asc"}` : ""}
+          onChange={(e) => {
+            const [key, dir] = e.target.value.split(":");
+            setSort(key ? { key, desc: dir === "desc" } : null);
+          }}
+          className="h-9 rounded-[var(--radius-control)] border border-rule bg-surface px-2 text-[13px] text-ink"
+        >
+          <option value="">Newest first</option>
+          {sortable.flatMap((c) => [
+            <option key={`${c.key}:asc`} value={`${c.key}:asc`}>
+              {c.header} (A to Z, low to high)
+            </option>,
+            <option key={`${c.key}:desc`} value={`${c.key}:desc`}>
+              {c.header} (Z to A, high to low)
+            </option>,
+          ])}
+        </select>
+      </label>
+      </div>
 
       {shown.length === 0 ? (
         <p className="py-10 text-center text-[14px] text-ink-2">Nothing matches &ldquo;{q}&rdquo;.</p>
@@ -104,12 +148,16 @@ function List<T extends { id: string }>({
             <table className="w-full table-fixed text-[14px]">
               <thead className="bg-surface-2 text-left text-[12px] text-ink-2">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Name</th>
-                  {cols.map((c) => (
-                    <th key={c.key} className={cn("px-4 py-2.5 font-medium", c.className)}>
-                      {c.header}
-                    </th>
-                  ))}
+                  <SortHeader label="Name" sortKey="name" sort={sort} onSort={toggle} />
+                  {cols.map((c) =>
+                    c.sortBy ? (
+                      <SortHeader key={c.key} label={c.header} sortKey={c.key} sort={sort} onSort={toggle} className={c.className} />
+                    ) : (
+                      <th key={c.key} className={cn("px-4 py-2.5 font-medium", c.className)}>
+                        {c.header}
+                      </th>
+                    ),
+                  )}
                   <th className={cn("px-4 py-2.5", actionsWidth)}>
                     <span className="sr-only">Actions</span>
                   </th>
@@ -161,6 +209,26 @@ function List<T extends { id: string }>({
         </>
       )}
     </div>
+  );
+}
+
+function SortHeader({ label, sortKey, sort, onSort, className }: { label: string; sortKey: string; sort: Sort; onSort: (key: string) => void; className?: string }) {
+  const on = sort?.key === sortKey;
+  const Icon = !on ? ChevronsUpDown : sort.desc ? ArrowDown : ArrowUp;
+  return (
+    <th aria-sort={on ? (sort.desc ? "descending" : "ascending") : "none"} className={cn("px-2 py-1.5 font-medium", className)}>
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className={cn(
+          "group inline-flex items-center gap-1 rounded-[var(--radius-control)] px-2 py-1 transition-colors hover:bg-surface hover:text-ink",
+          on && "text-ink",
+        )}
+      >
+        {label}
+        <Icon className={cn("size-3.5", on ? "opacity-100" : "opacity-40 group-hover:opacity-100")} />
+      </button>
+    </th>
   );
 }
 
@@ -258,11 +326,11 @@ export function DocumentList() {
           primary={(d) => d.fileName}
           href={(d) => `/documents/${d.id}`}
           cols={[
-            { key: "status", header: "Status", cell: (d) => <Badge tone={docTone[d.status]}>{docLabel[d.status]}</Badge>, className: "w-32" },
+            { key: "status", header: "Status", cell: (d) => <Badge tone={docTone[d.status]}>{docLabel[d.status]}</Badge>, className: "w-32", sortBy: (d) => docLabel[d.status] },
             { key: "type", header: "Type", cell: (d) => (d.contentType.includes("pdf") ? "PDF" : "Word"), className: "w-20" },
-            { key: "size", header: "Size", cell: (d) => <span className="tabular">{formatBytes(d.sizeBytes)}</span>, className: "w-24 hidden xl:table-cell" },
+            { key: "size", header: "Size", cell: (d) => <span className="tabular">{formatBytes(d.sizeBytes)}</span>, className: "w-24 hidden xl:table-cell", sortBy: (d) => d.sizeBytes },
             { key: "blocks", header: "Blocks", cell: (d) => <span className="tabular">{d.blockCount}</span>, className: "w-20 hidden xl:table-cell" },
-            { key: "date", header: "Uploaded", cell: (d) => formatDate(d.uploadedAt), className: "w-32" },
+            { key: "date", header: "Uploaded", cell: (d) => formatDate(d.uploadedAt), className: "w-32", sortBy: (d) => d.uploadedAt },
           ]}
           actionsWidth="w-28"
           actions={(d) => (
@@ -309,6 +377,7 @@ export function FormList() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
   const [importScope, shakeImport] = useShake<HTMLDivElement>();
+  const [shareFor, setShareFor] = useState<string | null>(null);
   // Which row action is working or just finished, e.g. { "duplicate:<id>": "busy" }.
   const [rowState, setRowState] = useState<Record<string, "busy" | "done">>({});
   // A ref, not state, guards against a second click: two quick clicks arrive before a re-render.
@@ -413,13 +482,14 @@ export function FormList() {
                 </span>
               ),
               className: "w-36",
+              sortBy: (f) => f.status,
             },
             { key: "source", header: "Source", cell: (f) => <span title={f.documentName ?? undefined}>{f.documentName ?? "None"}</span>, className: "hidden w-44 xl:table-cell" },
             { key: "version", header: "Version", cell: (f) => <span className="tabular">v{f.version}</span>, className: "hidden w-20 2xl:table-cell" },
-            { key: "fields", header: "Fields", cell: (f) => <span className="tabular">{f.fieldCount}</span>, className: "w-16" },
-            { key: "updated", header: "Updated", cell: (f) => timeAgo(f.updatedAt), className: "w-28" },
+            { key: "fields", header: "Fields", cell: (f) => <span className="tabular">{f.fieldCount}</span>, className: "w-20", sortBy: (f) => f.fieldCount },
+            { key: "updated", header: "Updated", cell: (f) => timeAgo(f.updatedAt), className: "w-28", sortBy: (f) => f.updatedAt },
           ]}
-          actionsWidth="w-52"
+          actionsWidth="w-60"
           actions={(f) => (
             <>
               <IconAction label="Preview and fill" href={`/forms/${f.id}`}>
@@ -430,6 +500,9 @@ export function FormList() {
                   <SquarePen />
                 </IconAction>
               )}
+              <IconAction label="Share" onClick={() => setShareFor(f.id)}>
+                <Users />
+              </IconAction>
               <IconAction label="Duplicate form" state={rowState[`duplicate:${f.id}`]} onClick={() => duplicate(f.id)}>
                 <CopyPlus />
               </IconAction>
@@ -462,6 +535,7 @@ export function FormList() {
         />
       </div>
       {dialog}
+      <ShareDialog formId={shareFor} open={!!shareFor} onOpenChange={(o) => !o && setShareFor(null)} />
     </div>
   );
 }

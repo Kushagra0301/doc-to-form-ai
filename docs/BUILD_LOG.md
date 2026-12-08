@@ -505,3 +505,14 @@ The landing page was a single screen with Upload and Open dashboard, which sent 
 ## Step 42: The share dialog saves once, with a Save button (8 Dec 2026)
 
 Every change in the share dialog went to the server the moment it was made: each pick in "Who can fill it in", each role change, each removal. Trying the settings out filled the activity log with three entries in a row, and a half-finished change reached people straight away. Kushagra asked for a Save button instead. The dialog now holds changes until **Save changes** (Cancel or closing drops them). There is no separate Add button: typing an email and pressing Enter puts it in the list marked "new", and an email typed but not added yet is included by Save. Save checks the address and refuses the owner's own email. On save it sends only what changed: fill access, then removals, then new people and role changes. If one call fails it shows the error and reloads what the server has. Viewers and editors still see the settings read-only, with no Save. Checked: typecheck and lint pass. Not tried in a browser: local sign-in needs Kushagra's password.
+
+## Step 43: Copy link, share from the list, sortable lists, easier regex (8 Dec 2026)
+
+Four things Kushagra asked for after trying sharing:
+
+- **Copy link.** The share dialog shows the form's fill-in address under "Who can fill it in", with a Copy link button that turns into "Copied".
+- **Share from the forms list.** Each row has a Share button that opens the same dialog. `ShareDialog` is now its own component; the editor's Share button and the list both use it. Viewers and editors see it read-only, with the link.
+- **Sorting.** Clicking a column header sorts the forms and documents lists: name, status, fields, updated (forms); name, status, size, uploaded (documents). Once for A to Z or newest first, again to reverse, a third time back to the default. Headers say their order to screen readers (`aria-sort`). Phones have no headers, so they get a "Sort by" menu next to search. Dragging rows into a custom order was considered and left out: the order would have to be stored per person, and sorting answers "find the form I want" better.
+- **Regular expressions.** They already worked (Format, then Custom pattern, on Text and Phone; the browser and the server both check them) but were hard to find. The option now says "Custom (regular expression)", is offered on Long text and Email too, says straight away when the pattern is invalid, and has a "Try an answer" box that shows Accepted or Refused. The server needed no change: it already applies a pattern to any text answer.
+
+Checked: typecheck, lint and `next build` pass. Not tried in a browser: local sign-in needs Kushagra's password.
