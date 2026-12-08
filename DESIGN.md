@@ -24,19 +24,19 @@ Tokens live in `web/src/app/globals.css`. `:root` is light, `.dark` on `<html>` 
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--ground` / `--surface` | `#FFFFFF` | `#0F0F0F` / `#171717` | Page and panels |
-| `--surface-2` | `#F3F3F1` | `#222221` | Hover rows, active nav, skeletons |
-| `--band` | `#F3F3EA` | `#1B1C17` | The olive-cream band at the top of a page |
-| `--desk` / `--paper` | `#EBEADF` / `#FFFEFA` | `#1D1E18` / `#272721` | The editor's document panel: a warm desk with the document on paper, so it never looks like the form beside it |
-| `--card-muted` | `#F3F3F1` | `#1D1D1C` | Cards in a finished column (Published) |
-| `--rule` / `--rule-strong` | `#DCDCD7` / `#C4C4BD` | `#2C2C2A` / `#43433F` | Borders, chart hatching |
-| `--ink` / `--ink-2` / `--ink-3` | `#161616` / `#565656` / `#8A8A86` | `#F2F2EE` / `#B0B0AA` / `#85857F` | Text |
-| `--primary` / `--on-primary` | `#1C1C1C` / white | `#F2F2EE` / `#121212` | Primary buttons, focus ring, solid chart bars |
-| `--invert` / `--invert-ink` | `#1C1C1C` / white | `#F2F2EE` / `#141414` | The featured card (the draft you touched last) |
-| `--highlight` | `#FBE38A` | `#6B5A12` | The highlighter thread |
-| danger / warning / success | with tints | lighter values on dark tints | Only where they mean something |
+| `--ground` / `--surface` | `#FFFFFF` / `#FFFFFF` | `#0D1117` / `#151B23` | Page and panels |
+| `--surface-2` | `#F6F8FA` | `#212830` | Hover rows, active nav, skeletons |
+| `--band` | `#F6F8FA` | `#151B23` | The band at the top of a page |
+| `--desk` / `--paper` | `#EFF2F5` / `#FFFFFF` | `#010409` / `#151B23` | The editor's document panel: the document on paper, on a desk that is a step away from the form's ground (lighter grey in light, recessed near-black in dark) |
+| `--card-muted` | `#F6F8FA` | `#151B23` | Cards in a finished column (Published) |
+| `--rule` / `--rule-strong` | `#D1D9E0` / `#AFB8C1` | `#3D444D` / `#656C76` | Borders, chart hatching |
+| `--ink` / `--ink-2` / `--ink-3` | `#1F2328` / `#59636E` / `#6E7781` | `#F0F6FC` / `#9198A1` / `#848D97` | Text |
+| `--primary` / `--on-primary` | `#0969DA` / white | `#1F6FEB` / white | Primary buttons, focus ring, selected controls |
+| `--invert` / `--invert-ink` | `#1F2328` / white | `#F0F6FC` / `#0D1117` | The featured card (the draft you touched last) |
+| `--highlight` | `#FAE17D` | `#5A4710` | The highlighter thread |
+| danger / warning / success | `#D1242F` / `#9A6700` / `#1A7F37`, with tints | `#F85149` / `#D29922` / `#3FB950`, with tints | Only where they mean something |
 
-The palette is monochrome on purpose; colour appears only for state and the highlighter.
+The palette is GitHub Primer's (chosen by Kushagra on 8 Dec 2026, over Zinc, Slate and indigo, and Sand): cool neutral greys with one blue for the primary action, focus and selection. Other colour appears only for state and the highlighter.
 
 ## Type
 

@@ -360,3 +360,11 @@ Kushagra, looking at the editor in dark mode: the document and the form looked t
 - A "More" menu next to Preview: Duplicate form, Download JSON, Copy JSON. The Forms list has Duplicate and Download JSON on each row, and an Import JSON button that takes a definition (or a whole form as the API returns it) and opens it as a new draft. All of this uses the existing endpoints: a copy is a new form made from the same definition and linked to the same document.
 - Checked in the browser on the local API: both panels in light and dark, the menu, Duplicate (opened "(copy)" with the document still linked), and Import (opened the new draft). The two test forms were deleted afterwards.
 
+## Step 30: A new palette
+
+Kushagra didn't like the olive desk in dark mode and asked for the best light and dark palettes to choose from. I showed four on a mock of the editor, in both themes, taken from design systems products already use: Zinc (Vercel Geist, shadcn/ui), Slate and indigo (Linear on Radix Slate), Sand (Notion, Radix Sand) and Primer blue (GitHub). He chose Primer blue.
+
+- Only the values in `globals.css` changed; every component reads the tokens, so nothing else needed touching. The primary is blue (`#0969DA` light, `#1F6FEB` dark) and so are the focus ring and selected controls. The greys are Primer's cool neutrals.
+- The document panel: light mode puts white paper on a pale grey desk; dark mode recesses the desk to near-black (`#010409`) with the paper at the form cards' colour, so the form panel sits forward.
+- Checked in the browser: the editor in light and dark, the dashboard, and the fill-in page. DESIGN.md's palette table is updated.
+
