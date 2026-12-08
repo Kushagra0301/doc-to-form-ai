@@ -561,3 +561,11 @@ Kushagra asked for a full audit from his account on the live site: every validat
 **Clean-up.** `api/DocToForm.Api.http` is gone: its sample requests had no sign-in token, so every one now answers 401. A leftover template comment in `next.config.ts` is gone. No unused source files or packages were found, and no `TODO`, `console.log` or commented-out code.
 
 Checked: 159 API tests (16 new), typecheck, lint and `next build` pass. The live checks above ran against the version before these fixes; the fixes themselves are tested locally and go live with this push.
+
+## Step 48: The AI no longer copies one person's answers into defaults (8 Dec 2026)
+
+Analysing the DAPA protocol again after Step 46 still gave the sign-off questions defaults: the PI and medical monitor names and "2026-12-02" as both signature dates, copied from the signed table at the end of the document. The prompt says never to, but on a copy someone already filled in the model does it anyway. The publish check (Step 46) caught them, so nothing reached a filler unasked, but a rule in the prompt is not enough.
+
+`PersonalDefaults.Clear` now runs on the AI output, for a whole analysis and for a rewritten section. It removes the default from dates, email and phone fields, choices, checkboxes and signatures, and from every question in a section that has a signature field. Text and number questions elsewhere keep theirs, so study facts such as the protocol number, sponsor and title still start filled in. Defaults the owner sets in the editor are not touched.
+
+Checked: 168 API tests (9 new) pass.
