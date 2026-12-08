@@ -53,7 +53,8 @@ public static class FormJsonSchema
             ["type"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray(ColumnTypes.Select(t => (JsonNode)t).ToArray()) },
             ["required"] = new JsonObject { ["type"] = "boolean" },
             ["options"] = NullableArray(new JsonObject { ["$ref"] = "#/$defs/option" }),
-            ["values"] = NullableArray(Str())
+            ["values"] = NullableArray(Str()),
+            ["formula"] = NullableStr()
         }),
         ["validation"] = new JsonObject
         {
@@ -90,7 +91,8 @@ public static class FormJsonSchema
             ["columns"] = NullableArray(new JsonObject { ["$ref"] = "#/$defs/column" }),
             ["fixedRows"] = NullableArray(Str()),
             ["content"] = NullableStr(),
-            ["sourceRef"] = NullableStr()
+            ["sourceRef"] = NullableStr(),
+            ["formula"] = NullableStr()
         }),
         ["section"] = Obj(new JsonObject
         {

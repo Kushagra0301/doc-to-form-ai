@@ -368,3 +368,15 @@ Kushagra didn't like the olive desk in dark mode and asked for the best light an
 - The document panel: light mode puts white paper on a pale grey desk; dark mode recesses the desk to near-black (`#010409`) with the paper at the form cards' colour, so the form panel sits forward.
 - Checked in the browser: the editor in light and dark, the dashboard, and the fill-in page. DESIGN.md's palette table is updated.
 
+## Step 31: Calculated fields, and folding sections
+
+Kushagra, on the quarterly review form: the Variance (%) column should fill itself in, the AI should spot fields like that, a field should be able to take a formula (age from date of birth), and sections and the whole form need expand and collapse.
+
+- A number field or a number column can have a `formula` (added to both schema files and the AI's JSON schema). The language is small on purpose: field ids (in a table, the row's other columns), `+ - * /`, brackets, and `today()`, `years`, `months`, `days`, `round`, `min`, `max`, `abs`, `sum(table.column)`. Dates subtract to days. A missing answer or a division by zero gives a blank; results round to 2 decimals.
+- It exists twice with the same rules: `api/Domain/Formula.cs` and `web/src/lib/formula.ts`. The browser works answers out as people type and shows them read-only, marked "Calculated". On submit the server works them out again and keeps its own result, so a calculated answer can't be typed over through the API. Calculated fields are never required.
+- The editor checks formulas as you type (unknown names, unclosed brackets, a formula that depends on itself), and so does the server before publishing. Number fields and number columns get a "Work it out from other answers" switch with the formula box and the names you can click to insert.
+- The prompt has a section on calculated fields with examples. On its own the model still left them out, and it dropped the purchase order's "Line total" column, so `Ai/Calculations.cs` runs after the AI step, like the table fixes, and only where no formula was set: variance next to target and actual, a line total next to quantity and price, an order total over the line totals (less a discount %, plus VAT % when those fields are there), and age next to a date of birth.
+- Rerun on the local API: the quarterly review's Variance (%) became `round((actual - target) / target * 100, 1)`, and the purchase order got line totals, a subtotal and a total with discount and VAT. In the browser, Target 100 and Actual 24 showed -76 straight away.
+- The fill-in form folds: each section header is a button with "N of M answered", plus "Collapse all sections". A folded section stays in the page, so its answers are kept and checked, and a failed submit opens any folded section with a problem in it. The editor has "Collapse all" / "Expand all" too, and a section opens again when something in it is selected.
+- 120 backend tests pass (12 new). `dotnet watch` in the API container didn't pick up the new files; `docker compose restart api` did.
+

@@ -38,7 +38,11 @@ export function FieldControl({ field: f }: { field: FormField }) {
       {f.type !== "checkbox" && (
         <LabelTag {...(!grouped ? { htmlFor: f.id } : {})} className="mb-1.5 block text-[15px] font-medium">
           {f.label}
-          {!f.required && <span className="ml-2 text-[13px] font-normal text-ink-3">Optional</span>}
+          {f.formula ? (
+            <span className="ml-2 text-[13px] font-normal text-ink-3">Calculated</span>
+          ) : (
+            !f.required && <span className="ml-2 text-[13px] font-normal text-ink-3">Optional</span>
+          )}
         </LabelTag>
       )}
       {f.description && f.type !== "checkbox" && (
@@ -111,10 +115,11 @@ function Control({ field: f, invalid, describedBy }: { field: FormField; invalid
                   value={str}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
-                  placeholder={f.placeholder ?? undefined}
+                  readOnly={!!f.formula}
+                  placeholder={f.formula ? "Worked out from your answers" : (f.placeholder ?? undefined)}
                   min={f.validation?.min ?? undefined}
                   max={f.validation?.max ?? undefined}
-                  className={cn(big, "tabular")}
+                  className={cn(big, "tabular", f.formula && "cursor-default bg-surface-2 text-ink focus-visible:ring-1")}
                   {...aria}
                 />
                 {unit && <span className="shrink-0 text-[14px] text-ink-2">{unit}</span>}
@@ -275,7 +280,11 @@ function TableControl({ field: f, describedBy }: { field: FormField; describedBy
               {columns.map((c) => (
                 <th key={c.id} className="px-3 py-2 font-medium">
                   {c.label}
-                  {!c.required && c.type !== "static" && <span className="ml-1 font-normal text-ink-3">(optional)</span>}
+                  {c.formula ? (
+                    <span className="ml-1 font-normal text-ink-3">(calculated)</span>
+                  ) : (
+                    !c.required && c.type !== "static" && <span className="ml-1 font-normal text-ink-3">(optional)</span>
+                  )}
                 </th>
               ))}
               {!fixed && <th className="w-12 px-2" aria-label="Remove row" />}
@@ -374,6 +383,7 @@ function Cell({
     case "date":
       return <Input type="date" {...reg} {...a11y} className="h-10" />;
     case "number":
+      if (c.formula) return <Input {...reg} {...a11y} readOnly tabIndex={-1} placeholder="Calculated" className="tabular h-10 min-w-24 cursor-default bg-surface-2" />;
       return <Input type="number" inputMode="decimal" step="any" {...reg} {...a11y} className="tabular h-10 min-w-24" />;
     default:
       return <Input {...reg} {...a11y} className="h-10 min-w-32" />;

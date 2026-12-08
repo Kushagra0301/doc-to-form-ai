@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FormProvider, useForm, useWatch, type FieldErrors } from "react-hook-form";
+import { FormProvider, useForm, useFormContext, useWatch, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { Resolver } from "react-hook-form";
-import { CircleAlert, CircleCheck, History } from "lucide-react";
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown, CircleAlert, CircleCheck, History } from "lucide-react";
+import { computeAll, hasFormulas } from "@/lib/formula";
+import { cn } from "@/lib/utils";
 import { api, ApiError } from "@/lib/api";
 import { buildSchema, defaultValues, toSubmission, type FormValues } from "@/lib/build-zod";
 import type { FormDefinition } from "@/lib/form-schema";
@@ -69,12 +71,36 @@ export function FormRenderer({ definition, formId, mode }: { definition: FormDef
   const required = fields.filter((f) => f.required && !(f.type === "checklist" && f.validation?.checklistRule === "none"));
   const answered = required.filter((f) => isAnswered(values[f.id])).length;
 
-  function showSummary() {
+  // Sections can be folded away; a folded section stays in the page (hidden), so its answers
+  // are kept and still checked.
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const sectionOf = (fieldId: string) => definition.sections.find((s) => s.fields.some((f) => f.id === fieldId))?.id;
+  const toggleSection = (id: string) =>
+    setFolded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const allFolded = folded.size === definition.sections.length;
+
+  function showSummary(errs?: FieldErrors<FormValues>) {
+    // Open any folded section that has a problem in it.
+    if (errs) {
+      const bad = new Set(Object.keys(errs).map(sectionOf).filter(Boolean) as string[]);
+      setFolded((prev) => new Set([...prev].filter((id) => !bad.has(id))));
+    }
     // Wait for the summary to render, then move focus to it so screen readers announce the errors.
     requestAnimationFrame(() => document.getElementById("error-summary")?.focus());
   }
 
   function goTo(fieldId: string) {
+    const sec = sectionOf(fieldId);
+    if (sec && folded.has(sec)) {
+      toggleSection(sec);
+      requestAnimationFrame(() => goTo(fieldId));
+      return;
+    }
     const el = document.querySelector<HTMLElement>(`[data-field-id="${CSS.escape(fieldId)}"]`);
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -127,6 +153,7 @@ export function FormRenderer({ definition, formId, mode }: { definition: FormDef
 
   return (
     <FormProvider {...methods}>
+      {hasFormulas(definition) && <Calculations definition={definition} />}
       <form noValidate onSubmit={methods.handleSubmit(onValid, showSummary)} className="space-y-10">
         {restored && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--radius-panel)] border border-rule bg-surface px-4 py-3 text-[14px]">
@@ -178,19 +205,49 @@ export function FormRenderer({ definition, formId, mode }: { definition: FormDef
           </div>
         )}
 
-        {definition.sections.map((s) => (
-          <section key={s.id} aria-labelledby={`sec-${s.id}`} className="space-y-6">
-            <div className="border-b border-rule pb-3">
-              <h2 id={`sec-${s.id}`} className="text-[20px] font-medium tracking-[-0.02em]">
-                {s.title}
-              </h2>
-              {s.description && <p className="mt-1 text-[15px] text-ink-2">{s.description}</p>}
-            </div>
-            {s.fields.map((f) => (
-              <FieldControl key={f.id} field={f} />
-            ))}
-          </section>
-        ))}
+        {definition.sections.length > 1 && (
+          <div className="!mb-4 flex justify-end">
+            <Button type="button" variant="ghost" className="h-8 px-2 text-[13px] text-ink-2" onClick={() => setFolded(allFolded ? new Set() : new Set(definition.sections.map((s) => s.id)))}>
+              {allFolded ? <ChevronsUpDown /> : <ChevronsDownUp />}
+              {allFolded ? "Expand all sections" : "Collapse all sections"}
+            </Button>
+          </div>
+        )}
+
+        {definition.sections.map((s) => {
+          const open = !folded.has(s.id);
+          const inputs = s.fields.filter((f) => f.type !== "static_text");
+          const answeredHere = inputs.filter((f) => isAnswered(values[f.id])).length;
+          return (
+            <section key={s.id} aria-labelledby={`sec-${s.id}`} className="space-y-6">
+              <div className="border-b border-rule pb-3">
+                <h2 id={`sec-${s.id}`} className="text-[20px] font-medium tracking-[-0.02em]">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={`sec-body-${s.id}`}
+                    onClick={() => toggleSection(s.id)}
+                    className="-mx-1 flex w-[calc(100%+0.5rem)] items-center gap-2 rounded-[var(--radius-control)] px-1 text-left hover:bg-ink/5"
+                  >
+                    <ChevronDown className={cn("size-5 shrink-0 text-ink-2 transition-transform duration-150", !open && "-rotate-90")} aria-hidden />
+                    <span className="flex-1">{s.title}</span>
+                    {inputs.length > 0 && (
+                      <span className="tabular shrink-0 text-[13px] font-normal tracking-normal text-ink-2">
+                        {answeredHere} of {inputs.length} answered
+                      </span>
+                    )}
+                  </button>
+                </h2>
+                {s.description && open && <p className="mt-1 pl-8 text-[15px] text-ink-2">{s.description}</p>}
+              </div>
+              <div id={`sec-body-${s.id}`} hidden={!open} className="space-y-6">
+                {s.fields.map((f) => (
+                  <FieldControl key={f.id} field={f} />
+                ))}
+              </div>
+            </section>
+          );
+        })}
 
         <div className="sticky bottom-0 -mx-4 border-t border-rule bg-ground/95 px-4 py-4 backdrop-blur-sm sm:mx-0 sm:rounded-[var(--radius-panel)] sm:border sm:px-5">
           {(serverError || (methods.formState.isSubmitted && errorCount > 0)) && (
@@ -255,4 +312,18 @@ function isAnswered(v: unknown): boolean {
   if (typeof v === "string") return v.trim() !== "";
   if (Array.isArray(v)) return v.length > 0;
   return true;
+}
+
+// Keeps calculated answers up to date: whenever an answer changes, every formula is worked out
+// again and the results are written into their (read-only) fields and table cells.
+function Calculations({ definition }: { definition: FormDefinition }) {
+  const { control, getValues, setValue, formState } = useFormContext<FormValues>();
+  const values = useWatch({ control });
+  const submitted = formState.isSubmitted;
+  useEffect(() => {
+    const results = computeAll(definition, getValues());
+    for (const [name, value] of Object.entries(results))
+      if ((getValues(name as never) as unknown) !== value) setValue(name as never, value as never, { shouldValidate: submitted });
+  }, [definition, values, getValues, setValue, submitted]);
+  return null;
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUp, ChevronDown, FileSearch, Plus, Trash2, X } from "lucide-react";
+import { ArrowUp, Calculator, ChevronDown, FileSearch, Plus, Trash2, X } from "lucide-react";
+import { checkFormula } from "@/lib/formula";
 import { CONTROL_GROUPS, CONTROLS } from "@/lib/controls";
 import { FIELD_TYPES, COLUMN_TYPES, type ColumnType, type FieldType, type FormField, type ValidationIssue } from "@/lib/form-schema";
 import { findField, slug, useEditor } from "@/lib/editor-store";
@@ -129,11 +130,28 @@ export function FieldEditor({
               onChange={(e) => edit((x) => void (x.description = e.target.value || null))}
             />
           </Row>
-          <label className="flex w-fit items-center gap-3 text-[13px] font-medium">
-            <Switch checked={f.required} onCheckedChange={(v) => edit((x) => void (x.required = v))} />
-            Required
-          </label>
+          {!f.formula && (
+            <label className="flex w-fit items-center gap-3 text-[13px] font-medium">
+              <Switch checked={f.required} onCheckedChange={(v) => edit((x) => void (x.required = v))} />
+              Required
+            </label>
+          )}
         </>
+      )}
+
+      {f.type === "number" && (
+        <FormulaBox
+          id={id("formula")}
+          fieldId={f.id}
+          value={f.formula}
+          example="years(date_of_birth, today())"
+          onChange={(formula) =>
+            edit((x) => {
+              x.formula = formula;
+              if (formula !== null) x.required = false;
+            })
+          }
+        />
       )}
 
       {info.hasOptions && (
@@ -428,13 +446,29 @@ function ColumnsEditor({ field: f, edit }: { field: FormField; edit: (fn: (x: Fo
                 </option>
               ))}
             </NativeSelect>
-            {c.type !== "static" && (
+            {c.type !== "static" && !c.formula && (
               <label className="flex items-center gap-2 text-[12px]">
                 <Switch checked={c.required} onCheckedChange={(v) => editCols((cs) => void (cs[i].required = v))} />
                 Required
               </label>
             )}
           </div>
+          {c.type === "number" && (
+            <FormulaBox
+              id={`${f.id}-col-${i}-formula`}
+              fieldId={f.id}
+              columnId={c.id}
+              compact
+              value={c.formula}
+              example="actual - target"
+              onChange={(formula) =>
+                editCols((cs) => {
+                  cs[i].formula = formula;
+                  if (formula !== null) cs[i].required = false;
+                })
+              }
+            />
+          )}
           {c.type === "dropdown" && (
             <Input
               aria-label={`Column ${i + 1} choices`}
@@ -526,5 +560,94 @@ export function IconBtn({
     >
       {children}
     </button>
+  );
+}
+
+// "Work it out from other answers": a formula instead of a typed answer (see lib/formula.ts).
+// Lists the names the formula can use and says at once what's wrong with it.
+function FormulaBox({
+  id,
+  fieldId,
+  columnId,
+  value,
+  example,
+  compact,
+  onChange,
+}: {
+  id: string;
+  fieldId: string;
+  columnId?: string;
+  value?: string | null;
+  example: string;
+  compact?: boolean;
+  onChange: (formula: string | null) => void;
+}) {
+  const def = useEditor((s) => s.definition)!;
+  const [text, setText] = useState(value ?? "");
+  const on = value != null;
+
+  const fields = def.sections.flatMap((s) => s.fields);
+  const table = columnId ? fields.find((x) => x.id === fieldId) : undefined;
+  // Names a formula can use: number and date fields, and in a table the row's other number and date columns.
+  const usable = [
+    ...(table?.columns ?? []).filter((c) => c.id !== columnId && (c.type === "number" || c.type === "date")).map((c) => ({ name: c.id, label: c.label })),
+    ...fields.filter((x) => x.id !== fieldId && (x.type === "number" || x.type === "date")).map((x) => ({ name: x.id, label: x.label })),
+    ...fields
+      .filter((x) => x.id !== fieldId && x.columns)
+      .flatMap((x) => x.columns!.filter((c) => c.type === "number").map((c) => ({ name: `sum(${x.id}.${c.id})`, label: `Total of ${c.label}` }))),
+  ];
+  const names = new Set([...fields.map((x) => x.id), ...(table?.columns ?? []).map((c) => c.id)]);
+  const tableColumns = new Set(fields.flatMap((x) => (x.columns ?? []).map((c) => `${x.id}.${c.id}`)));
+  const problem = on && text.trim() ? checkFormula(text, names, tableColumns) : null;
+
+  function set(next: string) {
+    setText(next);
+    onChange(next.trim() ? next : "");
+  }
+
+  return (
+    <div className={cn("space-y-2", !compact && "rounded-[var(--radius-control)] border border-rule p-3")}>
+      <label className={cn("flex w-fit items-center gap-3", compact ? "text-[12px]" : "text-[13px] font-medium")}>
+        <Switch checked={on} onCheckedChange={(v) => onChange(v ? text || "" : null)} />
+        <Calculator className="size-3.5 text-ink-2" aria-hidden />
+        Work it out from other answers
+      </label>
+      {on && (
+        <>
+          <Input
+            id={id}
+            aria-label="Formula"
+            value={text}
+            placeholder={example}
+            spellCheck={false}
+            onChange={(e) => set(e.target.value)}
+            aria-invalid={!!problem || undefined}
+            className={cn("font-mono text-[13px]", compact && "h-8")}
+          />
+          {problem ? (
+            <p className="text-[12px] text-danger">{problem}</p>
+          ) : (
+            <p className="text-[12px] text-ink-3">
+              Use + - * / and brackets, and today(), years(a, b), days(a, b), round(x, 1), min, max or sum(table.column).
+            </p>
+          )}
+          {usable.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {usable.slice(0, 12).map((u) => (
+                <button
+                  key={u.name}
+                  type="button"
+                  title={u.label}
+                  onClick={() => set(`${text}${text && !/[\s(+\-*/,]$/.test(text) ? " " : ""}${u.name}`)}
+                  className="rounded-md border border-rule px-1.5 py-0.5 font-mono text-[11px] text-ink-2 hover:border-rule-strong hover:text-ink"
+                >
+                  {u.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }

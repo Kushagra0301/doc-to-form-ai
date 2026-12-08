@@ -177,7 +177,10 @@ public sealed class FormsController(
         if (form.Status != FormStatus.Published)
             return Problem(statusCode: 409, title: "Form not published", detail: "Only published forms accept submissions.");
 
-        var issues = FormValidator.ValidateSubmission(Read(form.SchemaJson), data);
+        // Calculated answers are worked out here, whatever the browser sent for them.
+        var def = Read(form.SchemaJson);
+        data = Formula.Apply(def, data);
+        var issues = FormValidator.ValidateSubmission(def, data);
         if (issues.Count > 0)
             return ValidationProblem(new ValidationProblemDetails(
                 issues.GroupBy(i => i.Path).ToDictionary(g => g.Key, g => g.Select(i => i.Message).ToArray())));

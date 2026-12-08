@@ -92,9 +92,79 @@ public static class FormValidator
             }
         }
 
+        issues.AddRange(CheckFormulas(form));
+
         if (form.Sections.Count > 0 && inputCount == 0)
             issues.Add(new("sections", "The form has no input fields, only static text."));
         return issues;
+    }
+
+    // Formulas must parse and name fields (or, in a table, columns) that exist, and must not
+    // depend on themselves.
+    private static IEnumerable<ValidationIssue> CheckFormulas(FormDefinition form)
+    {
+        var fields = form.Sections.SelectMany((s, si) => s.Fields.Select((f, fi) => (f, path: $"sections[{si}].fields[{fi}]"))).ToList();
+        var fieldIds = fields.Select(x => x.f.Id).ToHashSet();
+        var tableCols = fields.Where(x => x.f.Columns != null)
+            .SelectMany(x => x.f.Columns!.Select(c => $"{x.f.Id}.{c.Id}")).ToHashSet();
+
+        foreach (var (f, path) in fields)
+        {
+            if (!string.IsNullOrWhiteSpace(f.Formula))
+            {
+                var problem = Formula.Check(f.Formula, fieldIds, tableCols);
+                if (problem != null) yield return new($"{path}.formula", $"'{f.Label}': {problem}");
+                else if (DependsOn(f.Id, f.Formula, fields.Select(x => x.f).ToList()))
+                    yield return new($"{path}.formula", $"'{f.Label}': the formula depends on its own answer.");
+            }
+            for (var c = 0; c < (f.Columns?.Count ?? 0); c++)
+            {
+                var col = f.Columns![c];
+                if (string.IsNullOrWhiteSpace(col.Formula)) continue;
+                var names = new HashSet<string>(fieldIds);
+                names.UnionWith(f.Columns.Select(x => x.Id));
+                var problem = Formula.Check(col.Formula, names, tableCols);
+                if (problem != null) yield return new($"{path}.columns[{c}].formula", $"'{f.Label}', column '{col.Label}': {problem}");
+                else if (ColumnLoop(col.Id, f.Columns))
+                    yield return new($"{path}.columns[{c}].formula", $"'{f.Label}', column '{col.Label}': the formula depends on its own cell.");
+            }
+        }
+    }
+
+    private static bool DependsOn(string start, string formula, List<FormField> fields)
+    {
+        var byId = fields.ToDictionary(f => f.Id);
+        var seen = new HashSet<string>();
+        var stack = new Stack<string>(Names(formula));
+        while (stack.Count > 0)
+        {
+            var id = stack.Pop();
+            if (id == start) return true;
+            if (!seen.Add(id) || !byId.TryGetValue(id, out var f) || string.IsNullOrWhiteSpace(f.Formula)) continue;
+            foreach (var n in Names(f.Formula)) stack.Push(n);
+        }
+        return false;
+    }
+
+    private static bool ColumnLoop(string start, List<TableColumn> cols)
+    {
+        var byId = cols.ToDictionary(c => c.Id);
+        var seen = new HashSet<string>();
+        var stack = new Stack<string>(Names(byId[start].Formula!));
+        while (stack.Count > 0)
+        {
+            var id = stack.Pop();
+            if (id == start) return true;
+            if (!seen.Add(id) || !byId.TryGetValue(id, out var c) || string.IsNullOrWhiteSpace(c.Formula)) continue;
+            foreach (var n in Names(c.Formula)) stack.Push(n);
+        }
+        return false;
+    }
+
+    private static IEnumerable<string> Names(string formula)
+    {
+        try { return Formula.Refs(Formula.Parse(formula)).Where(r => r.Column == null).Select(r => r.Name).ToList(); }
+        catch (Formula.FormulaException) { return []; }
     }
 
     // Checks a submission against the published form: required fields, ranges, checklist rules.

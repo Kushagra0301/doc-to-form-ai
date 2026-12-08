@@ -87,6 +87,9 @@ public sealed class FormField
     // static_text only: the text shown to the user
     public string? Content { get; set; }
     public string? SourceRef { get; set; }
+    // number only: worked out from other answers instead of typed in, e.g. "years(date_of_birth, today())".
+    // See Formula.cs for the language.
+    public string? Formula { get; set; }
 }
 
 public sealed class FieldOption
@@ -127,4 +130,6 @@ public sealed class TableColumn
     public List<FieldOption>? Options { get; set; }
     // Read-only ("static") columns in a fixed table: the text shown in each row, in row order.
     public List<string>? Values { get; set; }
+    // number columns only: worked out from the other cells in the row, e.g. "actual - target".
+    public string? Formula { get; set; }
 }

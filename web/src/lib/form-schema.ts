@@ -59,6 +59,8 @@ export interface TableColumn {
   options?: FieldOption[] | null;
   /** Read-only ("static") columns in a fixed table: the text shown in each row, in row order. */
   values?: string[] | null;
+  /** number columns only: worked out from the other cells in the row, e.g. "actual - target". */
+  formula?: string | null;
 }
 
 export interface FormField {
@@ -75,6 +77,8 @@ export interface FormField {
   fixedRows?: string[] | null;
   content?: string | null;
   sourceRef?: string | null;
+  /** number only: worked out from other answers instead of typed in. See lib/formula.ts. */
+  formula?: string | null;
 }
 
 export interface FormSection {

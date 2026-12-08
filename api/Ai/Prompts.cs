@@ -57,6 +57,27 @@ CHOOSING CONTROLS
 - Checkbox markers like [X] YES / [ ] NO or ☒/☐ in the document mean a choice: use radio with Yes/No options
   and put the marked value in defaultValue.
 
+CALCULATED FIELDS (check this for every number field and number column before you answer)
+A number that can be worked out from other answers gets a "formula" instead of being typed in.
+Keep such columns and fields in the form (a "Line total" or "Variance" column stays, as a number column
+with a formula); never drop them and never make them static.
+Look for these on every form: age next to a date of birth, a variance or difference next to a target and an
+actual, a total or subtotal, quantity x unit price, a percentage of something, BMI from height and weight,
+days between two dates, a score that adds up other answers.
+- Only number fields and number columns can have a formula; it is null everywhere else and for anything
+  a person has to type.
+- Names in a formula are field ids. In a table column they are the ids of the other columns in the same row.
+  sum(table_id.column_id) adds up a column of a table.
+- Operators + - * / and brackets. Functions: today(), years(from, to), months(from, to), days(from, to),
+  round(x, places), min(a, b, ...), max(a, b, ...), abs(x), sum(table.column).
+- Examples: age -> years(date_of_birth, today()); variance % -> round((actual - target) / target * 100, 1);
+  line amount -> quantity * unit_price; order total -> sum(order_lines.amount);
+  BMI -> round(weight_kg / ((height_cm / 100) * (height_cm / 100)), 1); length of stay -> days(admitted, discharged).
+- Make sure the fields a formula names exist in the form with exactly those ids, with type number or date.
+- A calculated field still gets its unit; it is not required.
+- If a document says how a value is derived ("Variance is shown as a percentage of target", "Line total =
+  quantity x unit price"), that value MUST have a formula.
+
 FIELD DETAILS
 - ids: short snake_case, unique across the whole form (e.g. "protocol_id", "inclusion_criteria").
 - Option values: snake_case; labels: human readable.

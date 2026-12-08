@@ -12,7 +12,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, Check, ChevronDown, CircleAlert, Copy, EllipsisVertical, GripVertical, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, CircleAlert, Copy, EllipsisVertical, GripVertical, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { CONTROLS } from "@/lib/controls";
 import { PRESET_GROUPS, PRESETS, fromPreset, type Preset } from "@/lib/presets";
 import type { FormField, FormSection, ValidationIssue } from "@/lib/form-schema";
@@ -36,6 +36,20 @@ export function Outline({
   const def = useEditor((s) => s.definition)!;
   const update = useEditor((s) => s.update);
   const select = useEditor((s) => s.select);
+  const selectedSection = useEditor((s) => s.selection?.sectionId);
+  // Folded sections show only their header. A section opens again when something in it is selected
+  // (from the problems list or the document), so a selection is never hidden.
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const isOpen = (id: string) => !folded.has(id) || selectedSection === id;
+  const allFolded = def.sections.length > 0 && def.sections.every((s) => !isOpen(s.id));
+  function toggle(id: string) {
+    const next = new Set(folded);
+    if (isOpen(id)) {
+      next.add(id);
+      if (selectedSection === id) select(null);
+    } else next.delete(id);
+    setFolded(next);
+  }
 
   return (
     <div className="space-y-4">
@@ -51,9 +65,28 @@ export function Outline({
         className="w-full resize-none rounded-[var(--radius-control)] border border-transparent bg-transparent px-2 py-1.5 text-[14px] leading-relaxed text-ink-2 placeholder:text-ink-3 hover:border-rule focus:border-ink focus:outline-none"
       />
 
+      {def.sections.length > 1 && (
+        <div className="-mb-2 flex justify-end">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-ink-2"
+            onClick={() => {
+              setFolded(allFolded ? new Set() : new Set(def.sections.map((s) => s.id)));
+              if (!allFolded) select(null);
+            }}
+          >
+            {allFolded ? <ChevronsUpDown /> : <ChevronsDownUp />}
+            {allFolded ? "Expand all" : "Collapse all"}
+          </Button>
+        </div>
+      )}
+
       {def.sections.map((s, i) => (
         <SectionCard
           key={s.id}
+          open={isOpen(s.id)}
+          onToggle={() => toggle(s.id)}
           section={s}
           index={i}
           count={def.sections.length}
@@ -80,6 +113,8 @@ export function Outline({
 }
 
 function SectionCard({
+  open,
+  onToggle,
   section: s,
   index,
   count,
@@ -87,6 +122,8 @@ function SectionCard({
   onRegenerate,
   onShowSource,
 }: {
+  open: boolean;
+  onToggle: () => void;
   section: FormSection;
   index: number;
   count: number;
@@ -98,7 +135,6 @@ function SectionCard({
   const update = useEditor((st) => st.update);
   const select = useEditor((st) => st.select);
   const selected = useEditor((st) => st.selection?.kind === "section" && st.selection.sectionId === s.id);
-  const [open, setOpen] = useState(true);
   const reviewOn = useReview((r) => r.enabled);
   const isChecked = useReview((r) => r.checked.includes(s.id));
   const toggleChecked = useReview((r) => r.toggle);
@@ -138,7 +174,7 @@ function SectionCard({
       data-section={s.id}
     >
       <header className="flex items-start gap-1 py-2.5 pr-2 pl-1">
-        <IconBtn label={open ? "Collapse section" : "Expand section"} onClick={() => setOpen((o) => !o)} className="mt-0.5">
+        <IconBtn label={open ? "Collapse section" : "Expand section"} onClick={onToggle} className="mt-0.5">
           <ChevronDown className={cn("transition-transform", !open && "-rotate-90")} />
         </IconBtn>
         <div className="min-w-0 flex-1">
