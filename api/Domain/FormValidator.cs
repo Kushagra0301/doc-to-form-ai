@@ -93,6 +93,7 @@ public static class FormValidator
         }
 
         issues.AddRange(CheckFormulas(form));
+        issues.AddRange(CheckTurnedOff(form));
 
         if (form.Sections.Count > 0 && inputCount == 0)
             issues.Add(new("sections", "The form has no input fields, only static text."));
@@ -129,6 +130,32 @@ public static class FormValidator
                     yield return new($"{path}.columns[{c}].formula", $"'{f.Label}', column '{col.Label}': the formula depends on its own cell.");
             }
         }
+    }
+
+    // A calculation that uses a question which is turned off would always come out blank.
+    private static IEnumerable<ValidationIssue> CheckTurnedOff(FormDefinition form)
+    {
+        var off = form.Sections.SelectMany(s => s.Fields).Where(f => f.Disabled).ToDictionary(f => f.Id);
+        if (off.Count == 0) yield break;
+        for (var si = 0; si < form.Sections.Count; si++)
+            for (var fi = 0; fi < form.Sections[si].Fields.Count; fi++)
+            {
+                var f = form.Sections[si].Fields[fi];
+                if (f.Disabled) continue;
+                var formulas = new List<(string path, string label, string? formula)> { ($"sections[{si}].fields[{fi}].formula", f.Label, f.Formula) };
+                for (var c = 0; c < (f.Columns?.Count ?? 0); c++)
+                    formulas.Add(($"sections[{si}].fields[{fi}].columns[{c}].formula", $"{f.Label}', column '{f.Columns![c].Label}", f.Columns[c].Formula));
+                foreach (var (path, label, formula) in formulas)
+                {
+                    if (string.IsNullOrWhiteSpace(formula)) continue;
+                    IEnumerable<Formula.Ref> refs;
+                    try { refs = Formula.Refs(Formula.Parse(formula)).ToList(); }
+                    catch (Formula.FormulaException) { continue; }
+                    var used = refs.Select(r => r.Name).FirstOrDefault(off.ContainsKey);
+                    if (used != null)
+                        yield return new(path, $"'{label}' uses '{off[used].Label}', which is turned off. Turn it back on or change the calculation.");
+                }
+            }
     }
 
     private static bool DependsOn(string start, string formula, List<FormField> fields)
@@ -182,7 +209,7 @@ public static class FormValidator
             var noneChecklist = field.Type == FieldType.Checklist && field.Validation?.ChecklistRule == ChecklistRule.None;
             if (field.Required && empty && !noneChecklist)
             {
-                issues.Add(new(field.Id, $"{field.Label} is required."));
+                issues.Add(new(field.Id, string.IsNullOrWhiteSpace(field.RequiredMessage) ? $"{field.Label} is required." : field.RequiredMessage));
                 continue;
             }
             if (empty) continue;
@@ -198,12 +225,12 @@ public static class FormValidator
 
             if (field.Type == FieldType.Email && value.ValueKind == JsonValueKind.String &&
                 !Regex.IsMatch(value.GetString() ?? "", @"^[^\s@]+@[^\s@]+\.[^\s@]+$"))
-                issues.Add(new(field.Id, $"{field.Label} is not a valid email address."));
+                issues.Add(new(field.Id, v?.Message ?? $"{field.Label} is not a valid email address."));
 
             if (field.Type == FieldType.Date && value.ValueKind == JsonValueKind.String)
             {
                 if (!DateOnly.TryParseExact(value.GetString(), "yyyy-MM-dd", out var d))
-                    issues.Add(new(field.Id, $"{field.Label} is not a valid date."));
+                    issues.Add(new(field.Id, v?.Message ?? $"{field.Label} is not a valid date."));
                 else
                 {
                     // "today" gets a day of slack: the server runs on UTC, people fill forms in their own time zone.

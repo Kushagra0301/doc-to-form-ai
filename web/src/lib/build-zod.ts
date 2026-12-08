@@ -39,14 +39,16 @@ function cellSchema(col: TableColumn) {
 function fieldSchema(f: FormField): z.ZodType | null {
   const v = f.validation ?? {};
   const required = f.required;
+  // Messages set in the editor win: one for a missing answer, one for an answer that breaks a check.
   const msg = (fallback: string) => v.message || fallback;
+  const req = (fallback: string) => f.requiredMessage || fallback;
 
   switch (f.type) {
     case "static_text":
       return null;
 
     case "checkbox":
-      return required ? z.literal(true, { error: `${labelOf(f)} must be ticked.` }) : z.boolean();
+      return required ? z.literal(true, { error: req(`${labelOf(f)} must be ticked.`) }) : z.boolean();
 
     case "checkbox_group":
     case "checklist": {
@@ -56,7 +58,7 @@ function fieldSchema(f: FormField): z.ZodType | null {
       return z.array(z.string()).superRefine((arr, ctx) => {
         // A "none" checklist is answered correctly by ticking nothing, so it is never "missing".
         if (required && arr.length === 0 && rule !== "none") {
-          ctx.addIssue({ code: "custom", message: rule === "all" ? msg(`Tick every item in ${labelOf(f)}.`) : `Select at least one option in ${labelOf(f)}.` });
+          ctx.addIssue({ code: "custom", message: req(rule === "all" ? msg(`Tick every item in ${labelOf(f)}.`) : `Select at least one option in ${labelOf(f)}.`) });
           return;
         }
         if (rule === "all" && arr.length > 0 && arr.length !== total)
@@ -74,18 +76,18 @@ function fieldSchema(f: FormField): z.ZodType | null {
     case "repeating_table": {
       const row = z.object(Object.fromEntries((f.columns ?? []).map((c) => [c.id, cellSchema(c)]))).passthrough();
       let arr = z.array(row);
-      if (required && f.type === "repeating_table") arr = arr.min(1, `Add at least one row to ${labelOf(f)}.`);
+      if (required && f.type === "repeating_table") arr = arr.min(1, req(`Add at least one row to ${labelOf(f)}.`));
       return arr;
     }
 
     case "number":
       return z.string().superRefine((s, ctx) => {
         if (isBlank(s)) {
-          if (required) ctx.addIssue({ code: "custom", message: `${labelOf(f)} is required.` });
+          if (required) ctx.addIssue({ code: "custom", message: req(`${labelOf(f)} is required.`) });
           return;
         }
         const n = Number(s);
-        if (Number.isNaN(n)) return ctx.addIssue({ code: "custom", message: `${labelOf(f)} must be a number.` });
+        if (Number.isNaN(n)) return ctx.addIssue({ code: "custom", message: msg(`${labelOf(f)} must be a number.`) });
         const unit = v.unit ? ` ${v.unit}` : "";
         if (v.min != null && n < v.min) ctx.addIssue({ code: "custom", message: msg(`${labelOf(f)} must be at least ${v.min}${unit}.`) });
         if (v.max != null && n > v.max) ctx.addIssue({ code: "custom", message: msg(`${labelOf(f)} must be at most ${v.max}${unit}.`) });
@@ -95,10 +97,10 @@ function fieldSchema(f: FormField): z.ZodType | null {
     case "date":
       return z.string().superRefine((s, ctx) => {
         if (isBlank(s)) {
-          if (required) ctx.addIssue({ code: "custom", message: `${labelOf(f)} is required.` });
+          if (required) ctx.addIssue({ code: "custom", message: req(`${labelOf(f)} is required.`) });
           return;
         }
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return ctx.addIssue({ code: "custom", message: `Enter a full date for ${labelOf(f)}.` });
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return ctx.addIssue({ code: "custom", message: msg(`Enter a full date for ${labelOf(f)}.`) });
         const min = dateLimit(v.minDate);
         const max = dateLimit(v.maxDate);
         if (min && s < min) ctx.addIssue({ code: "custom", message: msg(`${labelOf(f)} can't be before ${describeDate(v.minDate!)}.`) });
@@ -112,11 +114,13 @@ function fieldSchema(f: FormField): z.ZodType | null {
           if (required)
             ctx.addIssue({
               code: "custom",
-              message: f.type === "signature" ? `Sign ${labelOf(f)}.` : f.type === "dropdown" || f.type === "radio" ? `Choose an option for ${labelOf(f)}.` : `${labelOf(f)} is required.`,
+              message: req(
+                f.type === "signature" ? `Sign ${labelOf(f)}.` : f.type === "dropdown" || f.type === "radio" ? `Choose an option for ${labelOf(f)}.` : `${labelOf(f)} is required.`,
+              ),
             });
           return;
         }
-        if (f.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) ctx.addIssue({ code: "custom", message: "Enter an email address like name@example.com." });
+        if (f.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) ctx.addIssue({ code: "custom", message: msg("Enter an email address like name@example.com.") });
         if (v.minLength != null && s.length < v.minLength) ctx.addIssue({ code: "custom", message: msg(`Use at least ${v.minLength} characters.`) });
         if (v.maxLength != null && s.length > v.maxLength) ctx.addIssue({ code: "custom", message: msg(`Use at most ${v.maxLength} characters.`) });
         if (v.pattern) {

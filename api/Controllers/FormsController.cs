@@ -178,7 +178,11 @@ public sealed class FormsController(
             return Problem(statusCode: 409, title: "Form not published", detail: "Only published forms accept submissions.");
 
         // Calculated answers are worked out here, whatever the browser sent for them.
-        var def = Read(form.SchemaJson);
+        // Questions turned off in the editor are not asked, so they are neither checked nor kept.
+        var full = Read(form.SchemaJson);
+        var off = full.Sections.SelectMany(s => s.Fields).Where(f => f.Disabled).Select(f => f.Id).ToHashSet();
+        data = data.Where(kv => !off.Contains(kv.Key)).ToDictionary();
+        var def = full.WithoutDisabled();
         data = Formula.Apply(def, data);
         var issues = FormValidator.ValidateSubmission(def, data);
         if (issues.Count > 0)

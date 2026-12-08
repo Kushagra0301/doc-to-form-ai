@@ -79,6 +79,10 @@ export interface FormField {
   sourceRef?: string | null;
   /** number only: worked out from other answers instead of typed in. See lib/formula.ts. */
   formula?: string | null;
+  /** Turned off in the editor: kept in the form, but not shown or asked when it is filled in. */
+  disabled?: boolean;
+  /** Shown instead of "X is required." when a required question is left empty. Set in the editor. */
+  requiredMessage?: string | null;
 }
 
 export interface FormSection {
@@ -164,3 +168,11 @@ export interface FormDetail {
 }
 
 export type SubmissionData = Record<string, unknown>;
+
+/** The form as people fill it in: questions turned off are left out, and so is a section left empty. Mirrors FormDefinition.WithoutDisabled(). */
+export function withoutDisabled(def: FormDefinition): FormDefinition {
+  return {
+    ...def,
+    sections: def.sections.map((s) => ({ ...s, fields: s.fields.filter((f) => !f.disabled) })).filter((s) => s.fields.length > 0),
+  };
+}

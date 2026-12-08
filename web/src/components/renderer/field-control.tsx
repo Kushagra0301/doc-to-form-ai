@@ -19,7 +19,19 @@ const SignatureField = dynamic(() => import("./signature-field").then((m) => m.S
 const big = "h-11 text-[16px]";
 const tick = "size-[18px] shrink-0 accent-[var(--primary)] cursor-pointer";
 
-// One field: label above, "Optional" where it applies, help text, the control, then the error.
+// A red asterisk after a required question's label; screen readers hear "required" instead.
+export function RequiredMark() {
+  return (
+    <>
+      <span aria-hidden className="ml-0.5 font-medium text-danger">
+        *
+      </span>
+      <span className="sr-only"> (required)</span>
+    </>
+  );
+}
+
+// One field: label above, an asterisk when it must be answered, help text, the control, then the error.
 export function FieldControl({ field: f }: { field: FormField }) {
   const { formState } = useFormContext<FormValues>();
   const error = formState.errors[f.id] as FieldError | undefined;
@@ -42,7 +54,7 @@ export function FieldControl({ field: f }: { field: FormField }) {
           {f.formula ? (
             <span className="ml-2 text-[13px] font-normal text-ink-3">Calculated</span>
           ) : (
-            !f.required && <span className="ml-2 text-[13px] font-normal text-ink-3">Optional</span>
+            f.required && <RequiredMark />
           )}
         </LabelTag>
       )}
@@ -209,7 +221,7 @@ function Control({ field: f, invalid, describedBy }: { field: FormField; invalid
                 />
                 <span>
                   <span className="font-medium">{f.label}</span>
-                  {!f.required && <span className="ml-2 text-[13px] text-ink-3">Optional</span>}
+                  {f.required && <RequiredMark />}
                   {f.description && <span className="mt-0.5 block text-[14px] text-ink-2">{f.description}</span>}
                 </span>
               </label>
@@ -289,7 +301,7 @@ function TableControl({ field: f, describedBy }: { field: FormField; describedBy
                   {c.formula ? (
                     <span className="ml-1 font-normal text-ink-3">(calculated)</span>
                   ) : (
-                    !c.required && c.type !== "static" && <span className="ml-1 font-normal text-ink-3">(optional)</span>
+                    c.required && c.type !== "static" && <RequiredMark />
                   )}
                 </th>
               ))}

@@ -12,7 +12,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, Calculator, Check, ChevronDown, CornerDownRight, ChevronsDownUp, ChevronsUpDown, CircleAlert, Copy, EllipsisVertical, GripVertical, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Calculator, Check, ChevronDown, CornerDownRight, ChevronsDownUp, ChevronsUpDown, CircleAlert, Copy, EllipsisVertical, Eye, EyeOff, GripVertical, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { CONTROLS } from "@/lib/controls";
 import { PRESET_GROUPS, PRESETS, fromPreset, type Preset } from "@/lib/presets";
 import type { FormField, FormSection, ValidationIssue } from "@/lib/form-schema";
@@ -316,6 +316,12 @@ function SectionCard({
                       });
                       select({ kind: "field", sectionId: target, fieldId: f.id });
                     }}
+                    onToggleOff={() =>
+                      editSection((sec) => {
+                        const x = sec.fields.find((y) => y.id === f.id);
+                        if (x) x.disabled = x.disabled ? undefined : true;
+                      })
+                    }
                     onDuplicate={() => {
                       const copy = { ...structuredClone(f), id: uniqueId(def, f.id), label: `${f.label} (copy)` };
                       editSection((sec) => void sec.fields.splice(fi + 1, 0, copy));
@@ -351,6 +357,7 @@ function FieldRow({
   onMove,
   otherSections,
   onMoveToSection,
+  onToggleOff,
   onDuplicate,
   onDelete,
 }: {
@@ -363,6 +370,7 @@ function FieldRow({
   onMove: (to: number) => void;
   otherSections: { id: string; title: string }[];
   onMoveToSection: (sectionId: string) => void;
+  onToggleOff: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
 }) {
@@ -405,8 +413,21 @@ function FieldRow({
             <Icon className="size-3.5" />
             <span className="sr-only">{info.label}:</span>
           </span>
-          <span className={cn("min-w-0 flex-1 truncate text-[14px]", f.type === "static_text" && "text-ink-2 italic")}>{title}</span>
-          {f.required && <span className="shrink-0 text-[11px] text-ink-3">Required</span>}
+          <span className={cn("min-w-0 flex-1 truncate text-[14px]", f.type === "static_text" && "text-ink-2 italic", f.disabled && "text-ink-3 line-through")}>
+            {title}
+          </span>
+          {f.disabled ? (
+            <span className="flex shrink-0 items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-ink-2" title="Turned off: people filling in the form won't see it">
+              <EyeOff className="size-3" />
+              Off
+            </span>
+          ) : (
+            f.required && (
+              <span className="shrink-0 text-[15px] leading-none font-medium text-danger" title="Required">
+                *<span className="sr-only">Required</span>
+              </span>
+            )
+          )}
           {issues.length > 0 && <CircleAlert className="size-4 shrink-0 text-danger" aria-label="Has a problem" />}
         </button>
         <Menu>
@@ -431,6 +452,10 @@ function FieldRow({
             <MenuItem onSelect={onDuplicate}>
               <Copy />
               Duplicate
+            </MenuItem>
+            <MenuItem onSelect={onToggleOff}>
+              {f.disabled ? <Eye /> : <EyeOff />}
+              {f.disabled ? "Turn on" : "Turn off"}
             </MenuItem>
             {otherSections.length > 0 && (
               <>

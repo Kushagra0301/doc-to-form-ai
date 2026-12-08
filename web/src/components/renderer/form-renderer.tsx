@@ -9,7 +9,7 @@ import { computeAll, hasFormulas } from "@/lib/formula";
 import { cn } from "@/lib/utils";
 import { api, ApiError } from "@/lib/api";
 import { buildSchema, defaultValues, toSubmission, type FormValues } from "@/lib/build-zod";
-import type { FormDefinition } from "@/lib/form-schema";
+import { withoutDisabled, type FormDefinition } from "@/lib/form-schema";
 import { Button } from "@/components/ui/button";
 import { FieldControl } from "./field-control";
 import { useShake } from "@/components/ui/action";
@@ -17,7 +17,9 @@ import { useShake } from "@/components/ui/action";
 // Renders a form definition as a working form.
 // mode "live": a published form; Submit saves a response through the API.
 // mode "preview": a draft; Submit only checks the answers, nothing is saved.
-export function FormRenderer({ definition, formId, mode }: { definition: FormDefinition; formId?: string; mode: "live" | "preview" }) {
+export function FormRenderer({ definition: full, formId, mode }: { definition: FormDefinition; formId?: string; mode: "live" | "preview" }) {
+  // Questions turned off in the editor are not shown or asked.
+  const definition = useMemo(() => withoutDisabled(full), [full]);
   const schema = useMemo(() => buildSchema(definition), [definition]);
   const defaults = useMemo(() => defaultValues(definition), [definition]);
   const fields = useMemo(() => definition.sections.flatMap((s) => s.fields).filter((f) => f.type !== "static_text"), [definition]);
@@ -213,12 +215,25 @@ export function FormRenderer({ definition, formId, mode }: { definition: FormDef
           </div>
         )}
 
-        {definition.sections.length > 1 && (
-          <div className="!mb-4 flex justify-end">
-            <Button type="button" variant="ghost" className="h-8 px-2 text-[13px] text-ink-2" onClick={() => setFolded(allFolded ? new Set() : new Set(definition.sections.map((s) => s.id)))}>
-              {allFolded ? <ChevronsUpDown /> : <ChevronsDownUp />}
-              {allFolded ? "Expand all sections" : "Collapse all sections"}
-            </Button>
+        {(definition.sections.length > 1 || required.length > 0) && (
+          <div className="!mb-4 flex flex-wrap items-center justify-between gap-2">
+            {required.length > 0 ? (
+              <p className="text-[13px] text-ink-2">
+                Questions marked{" "}
+                <span aria-hidden className="font-medium text-danger">
+                  *
+                </span>
+                <span className="sr-only">with an asterisk</span> must be answered.
+              </p>
+            ) : (
+              <span />
+            )}
+            {definition.sections.length > 1 && (
+              <Button type="button" variant="ghost" className="h-8 px-2 text-[13px] text-ink-2" onClick={() => setFolded(allFolded ? new Set() : new Set(definition.sections.map((s) => s.id)))}>
+                {allFolded ? <ChevronsUpDown /> : <ChevronsDownUp />}
+                {allFolded ? "Expand all sections" : "Collapse all sections"}
+              </Button>
+            )}
           </div>
         )}
 
@@ -289,7 +304,7 @@ export function FormRenderer({ definition, formId, mode }: { definition: FormDef
                 </div>
               )}
               <p className="text-[13px] text-ink-2">
-                {mode === "preview" ? "Preview: answers are checked but not saved." : "Fields without “Optional” must be filled in."}
+                {mode === "preview" ? "Preview: answers are checked but not saved." : "Questions marked * must be answered."}
               </p>
             </div>
             <div ref={submitScope}>

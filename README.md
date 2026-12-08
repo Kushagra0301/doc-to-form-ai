@@ -87,7 +87,7 @@ After changing `.env`, run `docker compose up -d api` so the container reads it 
 docker compose run --rm tests
 ```
 
-120 xUnit tests in `tests/DocToForm.Api.Tests` cover the definition and submission rules, the normaliser, table and checklist filling, the table-shape, date-limit and calculated-field fixes after the AI step, the formula language, the strict-mode rules of the OpenAI schema, the OpenAI client (with a fake server, so no key or network is needed) and both extractors. The Word and PDF files the extractor tests read are built in memory by the tests.
+127 xUnit tests in `tests/DocToForm.Api.Tests` cover the definition and submission rules, the normaliser, table and checklist filling, the table-shape, date-limit and calculated-field fixes after the AI step, the formula language, turned-off questions and custom error messages, the strict-mode rules of the OpenAI schema, the OpenAI client (with a fake server, so no key or network is needed) and both extractors. The Word and PDF files the extractor tests read are built in memory by the tests.
 
 `tests/live-check` runs the whole AI step on six made-up documents of different kinds (an onboarding form, a business review template and an incident report in Word; a survey, a purchase order and a long policy in PDF) plus three files that must be refused. It needs `pip install python-docx reportlab` and an API with an OpenAI key:
 

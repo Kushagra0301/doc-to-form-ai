@@ -95,8 +95,10 @@ export function FieldEditor({
   }
 
   const hasRules = !calculated && (info.hasRange || info.hasLength || info.hasPattern || info.hasChecklistRule || info.hasDateRange || info.hasSelectionCount);
-  const hasMore = !calculated && (info.hasPlaceholder || (!info.isStatic && !info.hasColumns && f.type !== "signature"));
+  const hasMore = !calculated && !info.isStatic && !info.hasColumns && f.type !== "signature";
   const v = f.validation ?? {};
+  // Answer types the form checks beyond "is it filled in", so a message for a wrong answer makes sense.
+  const hasCheck = hasRules || ["email", "number", "date"].includes(f.type);
 
   return (
     <div className="space-y-4 px-3 pt-2 pb-3">
@@ -150,13 +152,33 @@ export function FieldEditor({
               onChange={(e) => edit((x) => void (x.description = e.target.value || null))}
             />
           </Row>
-          {!calculated && (
-            <label className="flex w-fit items-center gap-3 text-[13px] font-medium">
-              <Switch checked={f.required} onCheckedChange={(v) => edit((x) => void (x.required = v))} />
-              Required
-            </label>
+          {info.hasPlaceholder && !calculated && (
+            <Row label="Placeholder" htmlFor={id("ph")} hint="Example text shown inside the empty box until someone types, like “98765 43210”. It is never the question.">
+              <Input
+                id={id("ph")}
+                value={f.placeholder ?? ""}
+                placeholder="Optional"
+                onChange={(e) => edit((x) => void (x.placeholder = e.target.value || null))}
+              />
+            </Row>
           )}
         </>
+      )}
+
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        {!info.isStatic && !calculated && (
+          <label className="flex w-fit items-center gap-3 text-[13px] font-medium">
+            <Switch checked={f.required} disabled={!!f.disabled} onCheckedChange={(v) => edit((x) => void (x.required = v))} />
+            Required
+          </label>
+        )}
+        <label className="flex w-fit items-center gap-3 text-[13px] font-medium">
+          <Switch checked={!f.disabled} onCheckedChange={(on) => edit((x) => void (x.disabled = on ? undefined : true))} />
+          Show in the form
+        </label>
+      </div>
+      {f.disabled && (
+        <p className="-mt-2 text-[12px] text-ink-3">Turned off. It stays here with its settings, but people filling in the form won&rsquo;t see it.</p>
       )}
 
       {calculated && (
@@ -267,19 +289,38 @@ export function FieldEditor({
               })} />
             </Row>
           )}
-          <Row label="Message when the answer breaks a rule" htmlFor={id("msg")} hint="Optional. Say what to enter, for example “Use the format CTRI/YYYY/MM/NNNNNN.”">
-            <Input id={id("msg")} value={v.message ?? ""} onChange={(e) => editValidation((x) => void (x.message = e.target.value || null))} />
-          </Row>
+        </fieldset>
+      )}
+
+      {!info.isStatic && !calculated && !f.disabled && (f.required || hasCheck) && (
+        <fieldset className="space-y-3 rounded-[var(--radius-control)] border border-rule p-3">
+          <legend className="px-1 text-[13px] font-medium">Error messages</legend>
+          <p className="-mt-1 text-[12px] text-ink-3">Optional. Leave a box empty to use the message shown in grey.</p>
+          {f.required && (
+            <Row label="When it is left empty" htmlFor={id("reqmsg")}>
+              <Input
+                id={id("reqmsg")}
+                value={f.requiredMessage ?? ""}
+                placeholder={requiredFallback(f)}
+                onChange={(e) => edit((x) => void (x.requiredMessage = e.target.value || null))}
+              />
+            </Row>
+          )}
+          {hasCheck && (
+            <Row label="When the answer is not accepted" htmlFor={id("msg")} hint="Say what to enter, for example “Use the format CTRI/YYYY/MM/NNNNNN.”">
+              <Input
+                id={id("msg")}
+                value={v.message ?? ""}
+                placeholder={checkFallback(f)}
+                onChange={(e) => editValidation((x) => void (x.message = e.target.value || null))}
+              />
+            </Row>
+          )}
         </fieldset>
       )}
 
       {hasMore && more && (
         <div className="space-y-4 border-t border-rule pt-4">
-          {info.hasPlaceholder && (
-            <Row label="Example text" htmlFor={id("ph")} hint="Shown inside the empty box, never as the question.">
-              <Input id={id("ph")} value={f.placeholder ?? ""} onChange={(e) => edit((x) => void (x.placeholder = e.target.value || null))} />
-            </Row>
-          )}
           {!info.isStatic && !info.hasColumns && f.type !== "signature" && (
             <Row label="Default answer" htmlFor={id("def")} hint={info.hasOptions ? "Use the choice's value. Separate several with commas." : undefined}>
               <Input id={id("def")} value={f.defaultValue ?? ""} onChange={(e) => edit((x) => void (x.defaultValue = e.target.value || null))} />
@@ -307,6 +348,24 @@ export function FieldEditor({
       </div>
     </div>
   );
+}
+
+// The messages the form shows when no custom one is set (see lib/build-zod.ts), shown greyed in the boxes.
+function requiredFallback(f: FormField) {
+  const name = f.label || "This question";
+  if (f.type === "signature") return `Sign ${name}.`;
+  if (f.type === "dropdown" || f.type === "radio") return `Choose an option for ${name}.`;
+  if (f.type === "checkbox") return `${name} must be ticked.`;
+  if (f.type === "repeating_table") return `Add at least one row to ${name}.`;
+  return `${name} is required.`;
+}
+
+function checkFallback(f: FormField) {
+  const name = f.label || "This question";
+  if (f.type === "email") return "Enter an email address like name@example.com.";
+  if (f.type === "number") return `${name} must be a number in the allowed range.`;
+  if (f.type === "date") return `${name} must be a date in the allowed range.`;
+  return `${name} has the wrong format.`;
 }
 
 // A date limit is empty, "today", or a fixed "YYYY-MM-DD" date.

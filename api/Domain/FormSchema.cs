@@ -56,6 +56,25 @@ public sealed class FormDefinition
     public string Title { get; set; } = "";
     public string? Description { get; set; }
     public List<FormSection> Sections { get; set; } = [];
+
+    // The form as people fill it in: questions turned off in the editor are left out, and so is a
+    // section with nothing left in it. Submissions are checked and worked out against this.
+    public FormDefinition WithoutDisabled() => new()
+    {
+        Title = Title,
+        Description = Description,
+        Sections = Sections
+            .Select(s => new FormSection
+            {
+                Id = s.Id,
+                Title = s.Title,
+                Description = s.Description,
+                SourceRefs = s.SourceRefs,
+                Fields = s.Fields.Where(f => !f.Disabled).ToList()
+            })
+            .Where(s => s.Fields.Count > 0)
+            .ToList()
+    };
 }
 
 public sealed class FormSection
@@ -90,6 +109,12 @@ public sealed class FormField
     // number only: worked out from other answers instead of typed in, e.g. "years(date_of_birth, today())".
     // See Formula.cs for the language.
     public string? Formula { get; set; }
+    // Turned off in the editor: kept in the form, but not shown or asked when it is filled in.
+    // Set only by people; the AI never sees or sets it.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Disabled { get; set; }
+    // Shown instead of "X is required." when a required question is left empty. Set in the editor.
+    public string? RequiredMessage { get; set; }
 }
 
 public sealed class FieldOption
