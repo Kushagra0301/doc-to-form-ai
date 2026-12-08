@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use } from "react";
-import { FileQuestion, FileText, Lock, LogIn, SquarePen } from "lucide-react";
+import { FileQuestion, FileText, Inbox, Lock, LogIn, SquarePen } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { errorText, useForm } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -91,6 +91,14 @@ export function FormFill({ params }: { params: Promise<{ id: string }> }) {
         actions={
           <>
             {live && <CopyButton text={() => window.location.href} label="Copy link" copiedLabel="Link copied" />}
+            {f.role !== "filler" && (
+              <Button asChild variant="secondary">
+                <Link href={`/forms/${f.id}/responses`}>
+                  <Inbox />
+                  Responses
+                </Link>
+              </Button>
+            )}
             {(f.role === "owner" || f.role === "editor") && (
               <Button asChild variant="secondary">
                 <Link href={`/forms/${f.id}/edit`}>
@@ -115,7 +123,12 @@ export function FormFill({ params }: { params: Promise<{ id: string }> }) {
       </PageHeader>
 
       <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:py-10">
-        <FormRenderer definition={f.definition} formId={f.id} mode={live ? "live" : "preview"} />
+        <FormRenderer
+          definition={f.definition}
+          formId={f.id}
+          mode={live ? "live" : "preview"}
+          responsesHref={f.role !== "filler" ? `/forms/${f.id}/responses` : undefined}
+        />
       </div>
     </div>
   );

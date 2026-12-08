@@ -88,9 +88,7 @@ function fieldSchema(f: FormField): z.ZodType | null {
       const arr = z.array(row);
       if (required && f.type === "repeating_table") {
         // A row left completely empty isn't an answer, so it doesn't count towards "at least one".
-        const answered = (r: Record<string, unknown>) =>
-          (f.columns ?? []).some((c) => c.type !== "static" && !c.formula && !isBlank(r[c.id]) && r[c.id] !== false);
-        return arr.refine((rows) => rows.some(answered), { message: req(`Add at least one row to ${labelOf(f)}.`) });
+        return arr.refine((rows) => rows.some((r) => rowAnswered(f, r)), { message: req(`Add at least one row to ${labelOf(f)}.`) });
       }
       return arr;
     }
@@ -187,6 +185,29 @@ export function defaultValues(def: FormDefinition): FormValues {
     }
   }
   return values;
+}
+
+const rowAnswered = (f: FormField, r: Record<string, unknown>) =>
+  (f.columns ?? []).some((c) => c.type !== "static" && !c.formula && !isBlank(r[c.id]) && r[c.id] !== false);
+
+// A table where every column is copied from the document has nothing to fill in.
+export const hasInputs = (f: FormField) =>
+  f.type !== "static_text" && ((f.type !== "table" && f.type !== "repeating_table") || (f.columns ?? []).some((c) => c.type !== "static" && !c.formula));
+
+// Whether a question counts as done for the progress counts: a checklist only once its rule is
+// met, a table only once a cell has been filled in.
+export function isAnswered(f: FormField, v: unknown): boolean {
+  if (v === undefined || v === null || v === false) return false;
+  if (typeof v === "string") return v.trim() !== "";
+  if (!Array.isArray(v)) return true;
+  if (f.type === "table" || f.type === "repeating_table") return v.some((r) => rowAnswered(f, r as Record<string, unknown>));
+  if (f.type === "checklist") {
+    const rule = f.validation?.checklistRule;
+    if (rule === "none") return v.length === 0;
+    if (rule === "all") return v.length === (f.options?.length ?? 0);
+  }
+  if (f.type === "checkbox_group" && f.validation?.minSelected != null) return v.length >= f.validation.minSelected;
+  return v.length > 0;
 }
 
 export function emptyRow(columns: TableColumn[], rowLabel?: string): Row {

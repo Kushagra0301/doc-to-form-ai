@@ -61,11 +61,10 @@ export function Outline({
       </label>
       <textarea
         id="form-desc"
-        rows={2}
         value={def.description ?? ""}
         onChange={(e) => update((d) => void (d.description = e.target.value || null))}
         placeholder="Add a short description of what this form is for"
-        className="w-full resize-none rounded-[var(--radius-control)] border border-transparent bg-transparent px-2 py-1.5 text-[14px] leading-relaxed text-ink-2 placeholder:text-ink-3 hover:border-rule focus:border-ink focus:outline-none"
+        className="field-sizing-content min-h-16 w-full resize-none rounded-[var(--radius-control)] border border-transparent bg-transparent px-2 py-1.5 text-[14px] leading-relaxed text-ink-2 placeholder:text-ink-3 hover:border-rule focus:border-ink focus:outline-none"
       />
 
       {def.sections.length > 1 && (

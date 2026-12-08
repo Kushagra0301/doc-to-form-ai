@@ -580,3 +580,14 @@ Removed what the app and its setup don't use:
 Kept on purpose: both `.env.example` files (the README's setup copies them, and they list every setting without values), the Google verification file in `web/public/` (Google checks it for the sign-in branding), `render.yaml`, `web/vercel.json` (the keep-alive cron) and `DESIGN.md`.
 
 Checked: 168 API tests, typecheck and lint pass.
+
+## Step 50: Fixes from the presentation dry run (8 Dec 2026)
+
+A full run on the DAPA protocol worked end to end. It also turned up these problems:
+- *The analysis screen promised 20 to 60 seconds; the DAPA run took about 90.* It now says up to 2 minutes for a long document. The steps and the bar are timed against 90 s, and the "longer than usual" note appears after 2 minutes.
+- *Ticking 1 of 6 "all must be met" criteria moved the progress bar*, though Submit needs all 6. A question now counts as answered only when it meets its rule: a checklist once every item is ticked (or nothing, for "none may apply"), checkboxes once the minimum is ticked, a table once a cell is filled in (`isAnswered` in `build-zod.ts`).
+- *The visit schedule said "mark which procedures" but its cells can't be clicked.* It is copied from the document, so the form now labels it "For reference, from the document", leaves it out of the counts, and the API stops requiring a table with nothing to fill in. The prompt asks for a description that says what such a table shows, never one asking the user to mark it.
+- *Nowhere obvious to see the answers after sending one.* The form page has a Responses button for owners, editors and viewers, and after a response is sent they get "See all responses".
+- *The form description was cut off in the editor* (a fixed two-line box). It now grows to fit the text.
+
+Checked: 169 API tests (1 new), typecheck, lint and `next build` pass.

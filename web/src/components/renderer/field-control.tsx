@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { Controller, useFieldArray, useFormContext, type FieldError } from "react-hook-form";
 import { CircleAlert, Plus, Trash2 } from "lucide-react";
 import type { FormField, TableColumn } from "@/lib/form-schema";
-import { dateLimit, emptyRow, type FormValues, type Row } from "@/lib/build-zod";
+import { dateLimit, emptyRow, hasInputs, type FormValues, type Row } from "@/lib/build-zod";
 import { cn } from "@/lib/utils";
 import { Input, NativeSelect, Textarea } from "@/components/ui/inputs";
 import { Button } from "@/components/ui/button";
@@ -53,6 +53,8 @@ export function FieldControl({ field: f }: { field: FormField }) {
           {f.label}
           {f.formula ? (
             <span className="ml-2 text-[13px] font-normal text-ink-3">Calculated</span>
+          ) : !hasInputs(f) ? (
+            <span className="ml-2 text-[13px] font-normal text-ink-3">For reference, from the document</span>
           ) : (
             f.required && <RequiredMark />
           )}

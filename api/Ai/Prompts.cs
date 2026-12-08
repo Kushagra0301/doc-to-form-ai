@@ -44,6 +44,8 @@ CHOOSING CONTROLS
   marked with X) is a table like this: fixedRows = the procedures, one static column per visit with its
   marks in values. Copy the cells; never summarise a table into static_text. "values" is null for columns
   the user fills in. A table's sourceRef is the id of the table block it comes from.
+  A table whose columns are all static is reference for the reader: required false, and its description says
+  what it shows (e.g. "The protocol's schedule of procedures by visit"), never asks the user to mark or fill it.
 - A rating grid (row labels down the side, a scale such as Poor/Fair/Good or 1-5 across the top, empty
   cells) -> table with fixedRows = the row labels and one dropdown column whose options are the scale
   headings in order. Don't make a column per scale point.

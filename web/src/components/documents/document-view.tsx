@@ -20,9 +20,9 @@ import { DocumentBlocks } from "./document-blocks";
 
 const STEPS = [
   { label: "Reading the document", after: 0 },
-  { label: "Finding sections and questions", after: 4 },
-  { label: "Choosing a control for each field", after: 12 },
-  { label: "Checking the form", after: 30 },
+  { label: "Finding sections and questions", after: 8 },
+  { label: "Choosing a control for each field", after: 25 },
+  { label: "Checking the form", after: 60 },
 ];
 
 export function DocumentView({ params }: { params: Promise<{ id: string }> }) {
@@ -209,7 +209,7 @@ function AnalysePanel({
           Scanning document
         </ScanButton>
         <h2 className="text-[16px] font-medium">Analysing with AI</h2>
-        <p className="mt-1 text-[13px] text-ink-2">This usually takes 20 to 60 seconds. You can stay on this page.</p>
+        <p className="mt-1 text-[13px] text-ink-2">This takes up to 2 minutes for a long document. You can stay on this page.</p>
         <ol className="mt-4 space-y-3">
           {STEPS.map((s, i) => (
             <li key={s.label} className={cn("flex items-center gap-3 text-[14px]", i > current && "text-ink-3")}>
@@ -221,12 +221,12 @@ function AnalysePanel({
           ))}
         </ol>
         {/* The server doesn't report progress, so this bar measures time against a typical run
-            (about 45 s) and stops short of the end until the form arrives. */}
+            (about 90 s) and stops short of the end until the form arrives. */}
         <div className="mt-4 h-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
-          <div className="h-full rounded-full bg-primary transition-[width] duration-500 ease-linear" style={{ width: `${Math.min(92, (seconds / 45) * 100)}%` }} />
+          <div className="h-full rounded-full bg-primary transition-[width] duration-500 ease-linear" style={{ width: `${Math.min(92, (seconds / 90) * 100)}%` }} />
         </div>
         <p className="tabular mt-2 text-[12px] text-ink-3">
-          {seconds} s{seconds > 60 ? " · Longer than usual. Large documents take a few minutes." : ""}
+          {seconds} s{seconds > 120 ? " · Longer than usual. Very large documents take a few minutes." : ""}
         </p>
         <p role="status" className="sr-only">
           {STEPS[current]?.label}

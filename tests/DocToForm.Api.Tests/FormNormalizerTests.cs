@@ -100,4 +100,13 @@ public class FormNormalizerTests
         table.Columns = [new TableColumn { Id = "note", Label = "Note", Type = ColumnType.Static, Values = ["X"] }];
         Assert.Null(FormNormalizer.Normalize(Form(table)).Sections[0].Fields[0].Columns![0].Values);
     }
+
+    [Fact]
+    public void A_table_copied_from_the_document_is_not_required()
+    {
+        var table = Field("schedule", FieldType.Table, required: true);
+        table.FixedRows = ["Consent"];
+        table.Columns = [new TableColumn { Id = "screening", Label = "Screening", Type = ColumnType.Static, Values = ["X"] }];
+        Assert.False(FormNormalizer.Normalize(Form(table)).Sections[0].Fields[0].Required);
+    }
 }

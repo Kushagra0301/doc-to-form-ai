@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { FormProvider, useForm, useFormContext, useWatch, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,7 +9,7 @@ import { ChevronDown, ChevronsDownUp, ChevronsUpDown, CircleAlert, CircleCheck, 
 import { computeAll, hasFormulas } from "@/lib/formula";
 import { cn } from "@/lib/utils";
 import { api, ApiError } from "@/lib/api";
-import { buildSchema, defaultValues, toSubmission, type FormValues } from "@/lib/build-zod";
+import { buildSchema, defaultValues, hasInputs, isAnswered, toSubmission, type FormValues } from "@/lib/build-zod";
 import { withoutDisabled, type FormDefinition } from "@/lib/form-schema";
 import { Button } from "@/components/ui/button";
 import { FieldControl } from "./field-control";
@@ -17,7 +18,17 @@ import { useShake } from "@/components/ui/action";
 // Renders a form definition as a working form.
 // mode "live": a published form; Submit saves a response through the API.
 // mode "preview": a draft; Submit only checks the answers, nothing is saved.
-export function FormRenderer({ definition: full, formId, mode }: { definition: FormDefinition; formId?: string; mode: "live" | "preview" }) {
+export function FormRenderer({
+  definition: full,
+  formId,
+  mode,
+  responsesHref,
+}: {
+  definition: FormDefinition;
+  formId?: string;
+  mode: "live" | "preview";
+  responsesHref?: string;
+}) {
   // Questions turned off in the editor are not shown or asked.
   const definition = useMemo(() => withoutDisabled(full), [full]);
   const schema = useMemo(() => buildSchema(definition), [definition]);
@@ -71,8 +82,8 @@ export function FormRenderer({ definition: full, formId, mode }: { definition: F
     if (draftKey) localStorage.removeItem(draftKey);
   };
 
-  const required = fields.filter((f) => f.required && !(f.type === "checklist" && f.validation?.checklistRule === "none"));
-  const answered = required.filter((f) => isAnswered(values[f.id])).length;
+  const required = fields.filter((f) => f.required && hasInputs(f) && !(f.type === "checklist" && f.validation?.checklistRule === "none"));
+  const answered = required.filter((f) => isAnswered(f, values[f.id])).length;
 
   // Sections can be folded away; a folded section stays in the page (hidden), so its answers
   // are kept and still checked.
@@ -147,17 +158,23 @@ export function FormRenderer({ definition: full, formId, mode }: { definition: F
             ? "Thank you. Your answers were recorded."
             : "This is a preview, so nothing was saved. Publish the form to collect responses."}
         </p>
-        <Button
-          variant="secondary"
-          className="mt-6"
-          onClick={() => {
-            methods.reset(defaults);
-            setRestored(false);
-            setDone(false);
-          }}
-        >
-          {mode === "live" ? "Fill in another response" : "Back to the form"}
-        </Button>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              methods.reset(defaults);
+              setRestored(false);
+              setDone(false);
+            }}
+          >
+            {mode === "live" ? "Fill in another response" : "Back to the form"}
+          </Button>
+          {mode === "live" && responsesHref && (
+            <Button asChild>
+              <Link href={responsesHref}>See all responses</Link>
+            </Button>
+          )}
+        </div>
       </div>
     );
 
@@ -239,8 +256,8 @@ export function FormRenderer({ definition: full, formId, mode }: { definition: F
 
         {definition.sections.map((s) => {
           const open = !folded.has(s.id);
-          const inputs = s.fields.filter((f) => f.type !== "static_text");
-          const answeredHere = inputs.filter((f) => isAnswered(values[f.id])).length;
+          const inputs = s.fields.filter(hasInputs);
+          const answeredHere = inputs.filter((f) => isAnswered(f, values[f.id])).length;
           return (
             <section key={s.id} aria-labelledby={`sec-${s.id}`} className="space-y-6">
               <div className="border-b border-rule pb-3">
@@ -330,13 +347,6 @@ function messageOf(err: FieldErrors[string]): string {
     }
   }
   return "Check this field.";
-}
-
-function isAnswered(v: unknown): boolean {
-  if (v === undefined || v === null || v === false) return false;
-  if (typeof v === "string") return v.trim() !== "";
-  if (Array.isArray(v)) return v.length > 0;
-  return true;
 }
 
 // Keeps calculated answers up to date: whenever an answer changes, every formula is worked out

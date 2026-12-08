@@ -58,6 +58,8 @@ public static partial class FormNormalizer
                             : null;
                         return c;
                     }).ToList();
+                    // Every column copied from the document: nothing to fill in, so nothing to require.
+                    if (field.Columns.All(c => c.Type == ColumnType.Static || c.Formula != null)) field.Required = false;
                 }
 
                 field.Formula = field.Type == FieldType.Number ? Clean(field.Formula) : null;
