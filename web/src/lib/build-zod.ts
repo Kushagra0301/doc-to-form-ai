@@ -25,8 +25,18 @@ function describeDate(limit: string) {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(limit));
 }
 
+// The question's label inside a sentence: "Choose an option for X." A label that is itself a
+// question or ends with a colon loses that mark, so messages don't end in "?." or ":.".
 function labelOf(f: FormField) {
-  return f.label || "This field";
+  return f.label?.trim().replace(/[?.!:]+$/, "") || "This field";
+}
+
+// The server refuses longer answers (FormValidator.MaxAnswerChars).
+const MAX_ANSWER_CHARS = 20_000;
+
+export function isPhone(s: string) {
+  const digits = s.replace(/\D/g, "").length;
+  return /^\+?[0-9 ()\-.]+$/.test(s.trim()) && digits >= 7 && digits <= 15;
 }
 
 function cellSchema(col: TableColumn) {
@@ -75,8 +85,13 @@ function fieldSchema(f: FormField): z.ZodType | null {
     case "table":
     case "repeating_table": {
       const row = z.object(Object.fromEntries((f.columns ?? []).map((c) => [c.id, cellSchema(c)]))).passthrough();
-      let arr = z.array(row);
-      if (required && f.type === "repeating_table") arr = arr.min(1, req(`Add at least one row to ${labelOf(f)}.`));
+      const arr = z.array(row);
+      if (required && f.type === "repeating_table") {
+        // A row left completely empty isn't an answer, so it doesn't count towards "at least one".
+        const answered = (r: Record<string, unknown>) =>
+          (f.columns ?? []).some((c) => c.type !== "static" && !c.formula && !isBlank(r[c.id]) && r[c.id] !== false);
+        return arr.refine((rows) => rows.some(answered), { message: req(`Add at least one row to ${labelOf(f)}.`) });
+      }
       return arr;
     }
 
@@ -121,6 +136,9 @@ function fieldSchema(f: FormField): z.ZodType | null {
           return;
         }
         if (f.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) ctx.addIssue({ code: "custom", message: msg("Enter an email address like name@example.com.") });
+        // A phone number without its own format still needs to look like one: 7 to 15 digits.
+        if (f.type === "phone" && !v.pattern && !isPhone(s)) ctx.addIssue({ code: "custom", message: msg("Enter a phone number with 7 to 15 digits.") });
+        if (f.type !== "signature" && s.length > MAX_ANSWER_CHARS) ctx.addIssue({ code: "custom", message: msg(`Use at most ${MAX_ANSWER_CHARS.toLocaleString("en-IN")} characters.`) });
         if (v.minLength != null && s.length < v.minLength) ctx.addIssue({ code: "custom", message: msg(`Use at least ${v.minLength} characters.`) });
         if (v.maxLength != null && s.length > v.maxLength) ctx.addIssue({ code: "custom", message: msg(`Use at most ${v.maxLength} characters.`) });
         if (v.pattern) {

@@ -75,6 +75,13 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("submissions", http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    // Each AI call costs money, so one account can make only so many in a while.
+    o.AddPolicy("ai", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirst("sub")?.Value ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 15, Window = TimeSpan.FromMinutes(10) }));
+    o.AddPolicy("uploads", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirst("sub")?.Value ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(10) }));
 });
 
 // Render sits behind a proxy: take the caller's address from X-Forwarded-For.
@@ -97,6 +104,25 @@ var app = builder.Build();
 // ---------- Pipeline ----------
 
 app.UseForwardedHeaders();
+// The API only answers with JSON and stored files: browsers may not guess types or send referrers,
+// and nothing it sends may run scripts or be framed. The one exception is the original file, which
+// the web app shows in a frame (Chrome won't show a PDF in a sandbox, so that one isn't sandboxed;
+// it is only ever a PDF or a Word file, checked on upload).
+var frameOrigins = string.Join(' ', origins);
+app.Use((ctx, next) =>
+{
+    var h = ctx.Response.Headers;
+    h.XContentTypeOptions = "nosniff";
+    h["Referrer-Policy"] = "no-referrer";
+    if (ctx.Request.Path.StartsWithSegments("/api/documents") && ctx.Request.Path.Value!.EndsWith("/file"))
+        h.ContentSecurityPolicy = $"frame-ancestors {frameOrigins}";
+    else
+    {
+        h.XFrameOptions = "DENY";
+        h.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'; sandbox";
+    }
+    return next();
+});
 app.UseExceptionHandler();   // unhandled errors -> ProblemDetails JSON, no stack traces
 app.UseStatusCodePages();
 

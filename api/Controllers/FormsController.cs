@@ -67,7 +67,11 @@ public sealed class FormsController(
 
         if (x.Form.Status != FormStatus.Published) return NotFound();
         if (Access.CanFill(x.Form, role, Me.IsSignedIn))
-            return ToDetail(x.Form, null, Read(x.Form.SchemaJson), FormRole.None) with { DocumentId = null, Issues = [] };
+            // Only what the fill page needs: not the owner's email, the source document or questions turned off.
+            return ToDetail(x.Form, null, Read(x.Form.SchemaJson).ForFilling(), FormRole.None) with
+            {
+                DocumentId = null, Issues = [], OwnerEmail = null, AiModel = null, CreatedAt = x.Form.PublishedAt ?? x.Form.UpdatedAt
+            };
 
         // Published but not open to this person: say what would let them in.
         return Me.IsSignedIn
@@ -89,6 +93,7 @@ public sealed class FormsController(
 
     // POST /api/forms  -> create a form from a definition (duplicate, JSON import, the sample)
     [HttpPost]
+    [RequestSizeLimit(4 * 1024 * 1024)]
     public async Task<ActionResult<FormDetailDto>> Create(CreateFormRequest req, CancellationToken ct)
     {
         var def = FormNormalizer.Normalize(req.Definition);
@@ -154,6 +159,7 @@ public sealed class FormsController(
     // POST /api/forms/{id}/sections/{sectionId}/regenerate  (owner or editor)
     // Asks the AI to redo one section. Returns the new section; the editor decides whether to keep it.
     [HttpPost("{id:guid}/sections/{sectionId}/regenerate")]
+    [EnableRateLimiting("ai")]
     public async Task<ActionResult<FormSection>> RegenerateSection(Guid id, string sectionId, RegenerateSectionRequest? req, CancellationToken ct)
     {
         var form = await db.Forms.AsNoTracking().Include(f => f.Document).Include(f => f.Shares).FirstOrDefaultAsync(f => f.Id == id, ct);
@@ -316,7 +322,8 @@ public sealed class FormsController(
     [HttpPost("{id:guid}/submissions")]
     [AllowAnonymous]
     [EnableRateLimiting("submissions")]
-    public async Task<ActionResult<SubmissionDto>> Submit(Guid id, Dictionary<string, JsonElement> data, CancellationToken ct)
+    [RequestSizeLimit(2 * 1024 * 1024)]
+    public async Task<IActionResult> Submit(Guid id, Dictionary<string, JsonElement> data, CancellationToken ct)
     {
         var form = await db.Forms.Include(f => f.Shares).FirstOrDefaultAsync(f => f.Id == id, ct);
         if (form is null) return NotFound();
@@ -336,6 +343,7 @@ public sealed class FormsController(
         var off = full.Sections.SelectMany(s => s.Fields).Where(f => f.Disabled).Select(f => f.Id).ToHashSet();
         data = data.Where(kv => !off.Contains(kv.Key)).ToDictionary();
         var def = full.WithoutDisabled();
+        data = FormValidator.KnownAnswersOnly(def, data);
         data = Formula.Apply(def, data);
         var issues = FormValidator.ValidateSubmission(def, data);
         if (issues.Count > 0)
@@ -353,7 +361,8 @@ public sealed class FormsController(
         };
         db.Submissions.Add(sub);
         await db.SaveChangesAsync(ct);
-        return Created($"/api/forms/{id}/submissions/{sub.Id}", new SubmissionDto(sub.Id, sub.FormVersion, sub.SubmittedAt, data, sub.SubmittedBy));
+        // The answers aren't sent back: the person who sent them has them.
+        return Created($"/api/forms/{id}/submissions/{sub.Id}", new { sub.Id });
     }
 
     // GET /api/forms/{id}/submissions  -> the answers (any role)

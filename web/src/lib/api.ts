@@ -7,6 +7,7 @@ import type {
   FormDetail,
   FormSection,
   FormSummary,
+  Submission,
   SubmissionData,
   ValidationIssue,
 } from "./form-schema";
@@ -161,6 +162,7 @@ export const api = {
     }),
   publishForm: (id: string) => request<FormDetail>(`/api/forms/${id}/publish`, { method: "POST" }),
   deleteForm: (id: string) => request<void>(`/api/forms/${id}`, { method: "DELETE" }),
+  submissions: (id: string) => request<Submission[]>(`/api/forms/${id}/submissions`),
   submitForm: (id: string, data: SubmissionData) =>
     request<{ id: string }>(`/api/forms/${id}/submissions`, { method: "POST", body: JSON.stringify(data) }),
 

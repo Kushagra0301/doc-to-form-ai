@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertDialog } from "radix-ui";
 import { toast } from "sonner";
-import { ArrowLeft, Check, CircleAlert, Copy, CopyPlus, Download, ExternalLink, Eye, FileQuestion, FileText, ListChecks, Loader2, MoreHorizontal, Redo2, Send, Undo2 } from "lucide-react";
+import { ArrowLeft, Check, CircleAlert, Copy, CopyPlus, Download, ExternalLink, Eye, FileQuestion, FileText, Inbox, ListChecks, Loader2, MoreHorizontal, Redo2, Send, Undo2 } from "lucide-react";
 import { downloadFormJson, duplicateForm } from "@/lib/form-json";
 import { ActionButton, useCopied, WhyDisabled } from "@/components/ui/action";
 import { api, ApiError } from "@/lib/api";
@@ -456,6 +456,12 @@ function Editor({
                 <Eye />
                 Preview
               </a>
+            </Button>
+            <Button asChild variant="secondary" className="hidden sm:inline-flex">
+              <Link href={`/forms/${formId}/responses`}>
+                <Inbox />
+                Responses
+              </Link>
             </Button>
             {isOwner && <ShareButton formId={formId} />}
             <MoreMenu onPreview={openPreview} onDuplicate={duplicate} onDownload={() => downloadFormJson(useEditor.getState().definition!)} />

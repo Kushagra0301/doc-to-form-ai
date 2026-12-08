@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace DocToForm.Api.Domain;
@@ -75,6 +76,20 @@ public sealed class FormDefinition
             .Where(s => s.Fields.Count > 0)
             .ToList()
     };
+
+    // What someone who may only fill the form in is sent: no turned-off questions, and nothing that
+    // points back into the source document they can't see.
+    public FormDefinition ForFilling()
+    {
+        var def = WithoutDisabled();
+        foreach (var s in def.Sections)
+        {
+            s.SourceRefs = null;
+            s.Fields = s.Fields.Select(f => JsonSerializer.Deserialize<FormField>(JsonSerializer.Serialize(f, Json.Options), Json.Options)!).ToList();
+            foreach (var f in s.Fields) f.SourceRef = null;
+        }
+        return def;
+    }
 }
 
 public sealed class FormSection

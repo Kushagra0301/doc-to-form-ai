@@ -535,3 +535,29 @@ Three changes:
 - **Publishing.** If any question starts with an answer, Publish first lists them with their values and offers "Clear them and publish", "Publish with them" or Cancel. This also catches forms made before the prompt change: opening one and publishing again shows the list.
 
 Checked: typecheck, lint and 143 API tests pass. The prompt change is not tried against the live model yet (it takes a new analysis). Not tried in a browser: local sign-in needs Kushagra's password.
+
+## Step 47: Final audit: breaking the answers, trimming responses, headers, Responses page (8 Dec 2026)
+
+Kushagra asked for a full audit from his account on the live site: every validation, security, what the network tab shows, responsive layout, and clean-up.
+
+**What held up.** Signed out, every private endpoint answers 401 (lists, a draft by id, submissions, sharing, activity, `/api/me`, the OpenAPI document); a token with `alg: none` is refused; a file link without a valid signature is 404; another website gets no CORS headers; a form that needs sign-in answers 401 before anything else. No secret or key is in the code or anywhere in the git history (searched for OpenAI, Neon, Google and AWS key shapes and connection strings with passwords). In the browser, the draft preview caught a blank required name, a date of birth in the future, a fractional age, a bad email, a lowercase National Insurance number against its pattern, 20% against a 3-15% range, 4.5 hours against whole hours 8-40 and a start date in the past.
+
+**What was broken, and fixed:**
+- *Any kind of answer was accepted.* The API checked rules only when the answer was already the right kind: `"abc"` for a number, an object for a name, `"yes"` for a checkbox, a number for a date all passed and were stored. Each question now takes only its own kind of answer.
+- *Ticking the same item twice counted twice*, so `["a","a"]` met "all must be met" on a two-item checklist. Duplicates are refused.
+- *Anything else sent was stored.* Extra keys and extra table columns went into the database from a public endpoint. Only the form's own questions and columns are kept.
+- *No size limits.* Answers are now at most 20,000 characters (checked in the browser too), a table at most 200 rows, a submission request 2 MB, a form definition 4 MB. A signature must be a PNG drawing or a typed name.
+- *A blank row met "add at least one row"* in a required repeating table, in the browser and on the server. Empty rows are dropped and don't count.
+- *A required phone number accepted "12".* Phone questions without their own format need 7 to 15 digits, in the browser and on the server.
+- *The public form response said more than the fill page needs:* the owner's email address, the AI model, the source document's block ids and questions turned off in the editor (with their labels and defaults). Someone who may only fill a form in now gets none of these (`FormDefinition.ForFilling`). Submitting no longer echoes the answers back, only the new id.
+- *AI calls had no limit.* Any signed-up account could run analysis and section rewrites without end, each one paid for. Now 15 per account per 10 minutes, and uploads 30.
+- *No security headers.* The API sends `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `default-src 'none'; frame-ancestors 'none'; sandbox` with `X-Frame-Options: DENY`, except the original file, which only the web app's origins may frame (Chrome refuses to show a PDF in a sandbox). The web app sends `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, a referrer policy and a permissions policy that turns off camera, microphone, location and payment.
+- *Messages ended in "?."* when a question ended with a question mark ("Choose an option for Do you hold a valid right-to-work document?."). The label loses its end mark inside a sentence.
+- *The forms list ran 12 px off a 360 px phone:* a long source file name didn't wrap, and with seven actions per row the name had no room. On phones the actions now sit on their own row under the details.
+- *Nowhere to see answers.* The share dialog and the landing page promised editors and viewers could see a form's answers, and the API had the endpoint, but no page showed them. `/forms/<id>/responses` lists them newest first with who sent each and the version, choices shown by label, tables flattened, signatures as "Signed", and a CSV download that guards against spreadsheet formula injection. It is linked from each form row and from the editor.
+
+**Responsive.** Every page (home, dashboard, documents, forms, build a form, upload, fill, editor, privacy, sign-in) was loaded at 360, 768, 1024 and 1440 px wide and checked for anything wider than the screen; the forms list was the only one.
+
+**Clean-up.** `api/DocToForm.Api.http` is gone: its sample requests had no sign-in token, so every one now answers 401. A leftover template comment in `next.config.ts` is gone. No unused source files or packages were found, and no `TODO`, `console.log` or commented-out code.
+
+Checked: 159 API tests (16 new), typecheck, lint and `next build` pass. The live checks above ran against the version before these fixes; the fixes themselves are tested locally and go live with this push.

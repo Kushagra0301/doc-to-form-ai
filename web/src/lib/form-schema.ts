@@ -203,6 +203,15 @@ export interface AuditEvent {
 
 export type SubmissionData = Record<string, unknown>;
 
+// A saved response, as the people the form is shared with see it (api SubmissionDto).
+export interface Submission {
+  id: string;
+  formVersion: number;
+  submittedAt: string;
+  data: SubmissionData;
+  submittedBy?: string | null;
+}
+
 /** The form as people fill it in: questions turned off are left out, and so is a section left empty. Mirrors FormDefinition.WithoutDisabled(). */
 export function withoutDisabled(def: FormDefinition): FormDefinition {
   return {

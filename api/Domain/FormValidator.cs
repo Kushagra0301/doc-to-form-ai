@@ -194,6 +194,38 @@ public static class FormValidator
         catch (Formula.FormulaException) { return []; }
     }
 
+    // Limits on one answer, so a public form can't be used to store anything large.
+    public const int MaxAnswerChars = 20_000;
+    public const int MaxSignatureChars = 400_000; // a drawn signature as a PNG data URL
+    public const int MaxRows = 200;
+
+    // Keeps only answers to the form's own questions (and, in tables, its own columns), so nothing
+    // else sent to the public submit endpoint is stored.
+    public static Dictionary<string, JsonElement> KnownAnswersOnly(FormDefinition form, Dictionary<string, JsonElement> data)
+    {
+        var kept = new Dictionary<string, JsonElement>();
+        foreach (var field in form.Sections.SelectMany(s => s.Fields))
+        {
+            if (field.Type == FieldType.StaticText || !data.TryGetValue(field.Id, out var value)) continue;
+            if (field.Type is FieldType.Table or FieldType.RepeatingTable && value.ValueKind == JsonValueKind.Array)
+            {
+                var cols = (field.Columns ?? []).Where(c => c.Type != ColumnType.Static).Select(c => c.Id).ToHashSet();
+                var typed = (field.Columns ?? []).Where(c => c.Type != ColumnType.Static && c.Formula == null).Select(c => c.Id).ToHashSet();
+                var rows = value.EnumerateArray().Select(r => r.ValueKind == JsonValueKind.Object
+                    ? JsonSerializer.SerializeToElement(r.EnumerateObject().Where(p => cols.Contains(p.Name)).ToDictionary(p => p.Name, p => p.Value))
+                    : r);
+                // In a repeating table, a row with nothing typed in isn't an answer: "add at least one row"
+                // must not be met by an empty one.
+                if (field.Type == FieldType.RepeatingTable)
+                    rows = rows.Where(r => r.ValueKind != JsonValueKind.Object ||
+                        r.EnumerateObject().Any(p => typed.Contains(p.Name) && !IsEmpty(p.Value)));
+                value = JsonSerializer.SerializeToElement(rows.ToList());
+            }
+            kept[field.Id] = value;
+        }
+        return kept;
+    }
+
     // Checks a submission against the published form: required fields, ranges, checklist rules.
     public static List<ValidationIssue> ValidateSubmission(FormDefinition form, Dictionary<string, JsonElement> data)
     {
@@ -213,6 +245,12 @@ public static class FormValidator
                 continue;
             }
             if (empty) continue;
+            // The browser always sends the right kind of answer; anything else came from somewhere else.
+            if (WrongAnswer(field, value) is { } wrong)
+            {
+                issues.Add(new(field.Id, wrong));
+                continue;
+            }
 
             var v = field.Validation;
             if (field.Type == FieldType.Number && value.ValueKind == JsonValueKind.Number)
@@ -226,6 +264,10 @@ public static class FormValidator
             if (field.Type == FieldType.Email && value.ValueKind == JsonValueKind.String &&
                 !Regex.IsMatch(value.GetString() ?? "", @"^[^\s@]+@[^\s@]+\.[^\s@]+$"))
                 issues.Add(new(field.Id, v?.Message ?? $"{field.Label} is not a valid email address."));
+
+            // A phone number without its own format still needs to look like one (as in the browser).
+            if (field.Type == FieldType.Phone && string.IsNullOrWhiteSpace(v?.Pattern) && !IsPhone(value.GetString() ?? ""))
+                issues.Add(new(field.Id, v?.Message ?? $"{field.Label} is not a valid phone number."));
 
             if (field.Type == FieldType.Date && value.ValueKind == JsonValueKind.String)
             {
@@ -292,6 +334,39 @@ public static class FormValidator
         return issues;
     }
 
+    private static string? WrongAnswer(FormField field, JsonElement value)
+    {
+        var rightKind = field.Type switch
+        {
+            FieldType.Number => value.ValueKind == JsonValueKind.Number,
+            FieldType.Checkbox => value.ValueKind == JsonValueKind.True,
+            FieldType.CheckboxGroup or FieldType.Checklist =>
+                value.ValueKind == JsonValueKind.Array && value.EnumerateArray().All(x => x.ValueKind == JsonValueKind.String),
+            FieldType.Table or FieldType.RepeatingTable => true, // checked row by row in ValidateRows
+            _ => value.ValueKind == JsonValueKind.String
+        };
+        if (!rightKind) return $"{field.Label} has the wrong kind of answer.";
+
+        if (field.Type is FieldType.CheckboxGroup or FieldType.Checklist)
+        {
+            var ticked = value.EnumerateArray().Select(x => x.GetString()).ToList();
+            if (ticked.Distinct().Count() != ticked.Count) return $"{field.Label} has the same answer ticked twice.";
+        }
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            var s = value.GetString()!;
+            if (field.Type == FieldType.Signature)
+            {
+                // A drawn signature is a PNG data URL; a typed one is "typed:" and the name.
+                var ok = (s.StartsWith("data:image/png;base64,", StringComparison.Ordinal) && s.Length <= MaxSignatureChars) ||
+                         (s.StartsWith("typed:", StringComparison.Ordinal) && s.Length <= 206);
+                if (!ok) return $"{field.Label} isn't a valid signature.";
+            }
+            else if (s.Length > MaxAnswerChars) return $"{field.Label} is too long.";
+        }
+        return null;
+    }
+
     // Table cells: required columns filled, numbers and dates readable, dropdowns from their options.
     private static IEnumerable<ValidationIssue> ValidateRows(FormField field, JsonElement value)
     {
@@ -303,6 +378,11 @@ public static class FormValidator
         var rows = value.EnumerateArray().ToList();
         if (field.Type == FieldType.Table && field.FixedRows != null && rows.Count > field.FixedRows.Count)
             yield return new(field.Id, $"{field.Label} has more rows than the table allows.");
+        if (rows.Count > MaxRows)
+        {
+            yield return new(field.Id, $"{field.Label} has more than {MaxRows} rows.");
+            yield break;
+        }
         for (var i = 0; i < rows.Count; i++)
         {
             var rowName = field.FixedRows != null && i < field.FixedRows.Count ? $"'{field.FixedRows[i]}'" : $"row {i + 1}";
@@ -315,6 +395,14 @@ public static class FormValidator
             {
                 if (col.Type == ColumnType.Static) continue;
                 rows[i].TryGetProperty(col.Id, out var cell);
+                var kindOk = col.Type == ColumnType.Checkbox
+                    ? cell.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null or JsonValueKind.True or JsonValueKind.False
+                    : cell.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null or JsonValueKind.String or JsonValueKind.Number;
+                if (!kindOk || (cell.ValueKind == JsonValueKind.String && cell.GetString()!.Length > MaxAnswerChars))
+                {
+                    yield return new(field.Id, $"{field.Label}: {col.Label} in {rowName} isn't valid.");
+                    continue;
+                }
                 var text = cell.ValueKind switch
                 {
                     JsonValueKind.String => cell.GetString()!.Trim(),
@@ -337,6 +425,12 @@ public static class FormValidator
                 if (bad) yield return new(field.Id, $"{field.Label}: {col.Label} in {rowName} isn't valid.");
             }
         }
+    }
+
+    internal static bool IsPhone(string s)
+    {
+        var digits = s.Count(char.IsAsciiDigit);
+        return Regex.IsMatch(s.Trim(), @"^\+?[0-9 ().\-]+$") && digits is >= 7 and <= 15;
     }
 
     private static bool IsEmpty(JsonElement v) => v.ValueKind switch

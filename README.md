@@ -55,6 +55,8 @@ Sign-in is Neon Auth, which is managed Better Auth: users and sessions live in t
 
 The browser calls the .NET API directly, so the API needs to know who is calling. `/api/token` checks the Neon session on the Next server and, only for a confirmed email address, signs a 5-minute token with a secret the API shares (`API_TOKEN_SECRET` on Vercel, `Auth__SigningKey` on Render). The API checks the signature, issuer, audience and expiry with ASP.NET's JwtBearer handler. Every endpoint requires that token unless it is marked `[AllowAnonymous]`, so forgetting the attribute locks an endpoint rather than opening one. Only three are open: reading a published form, sending answers (rate-limited to 20 a minute per address) and the sample.
 
+What the open endpoints give away is kept to what the fill page needs: someone who may only fill a form in gets it without the owner's email, the AI model, the source document's id, links into it, or questions turned off in the editor. Answers sent to the public endpoint are checked as if the browser had been skipped: each must be the right kind for its question (a number, a tick, a list of options, a date, text), ticked options can't repeat, unknown keys and table columns are dropped, an empty table row doesn't count, phone numbers need 7 to 15 digits, a signature must be a PNG drawing or a typed name, an answer is at most 20,000 characters, a table at most 200 rows and a request at most 2 MB. AI calls are limited to 15 per account per 10 minutes and uploads to 30. The API sends `nosniff`, `no-referrer` and a CSP that forbids scripts and framing (the original file may be framed only by the web app); the web app forbids framing by other sites.
+
 The permission rules are in one file, `api/Auth/Access.cs`. Email addresses must be confirmed before a token is issued, because sharing goes by email: nobody can sign up as someone else's address and inherit what was shared with it.
 
 Documents and forms made before sign-in existed have no owner. The first time the address in `Auth__ExistingDataOwner` signs in, they become that account's.
@@ -181,8 +183,8 @@ Every endpoint needs `Authorization: Bearer <token>` unless it says open. Someon
 | `POST /api/forms/validate` | Check a form definition without saving it. |
 | `POST /api/forms/{id}/sections/{sectionId}/regenerate` | Ask the AI to redo one section. Returns it without saving, so the editor can keep or discard it. |
 | `POST /api/forms/{id}/publish` | Publish. Returns 400 with the problems if the form isn't valid. |
-| `POST /api/forms/{id}/submissions` | Submit answers, as the form's fill access allows. Returns 400 with errors per field, or 409 if the form isn't published. Records who answered when they are signed in. |
-| `GET /api/forms/{id}/submissions` | List submissions. |
+| `POST /api/forms/{id}/submissions` | Submit answers, as the form's fill access allows. Returns 400 with errors per field, or 409 if the form isn't published. Records who answered when they are signed in. Answers only with the new submission's id. |
+| `GET /api/forms/{id}/submissions` | List submissions, for the owner, editors and viewers. The web app shows them on the Responses page, with a CSV download. |
 | `GET /api/forms/{id}/access` | Owner, fill access and the people it is shared with. |
 | `PUT /api/forms/{id}/access` | Set who may fill it in: `Anyone`, `SignedIn` or `Shared` (owner). |
 | `POST /api/forms/{id}/shares` | Share with an email as `Editor` or `Viewer`, or change their role (owner). |
@@ -216,7 +218,7 @@ Every endpoint needs `Authorization: Bearer <token>` unless it says open. Someon
 2. **Confidentiality.** Move files to blob storage, encrypt them at rest with per-organisation keys, log reads and exports as well as changes, and set retention rules. Make it possible to choose a model provider with a no-training, zero-retention agreement.
 3. OCR for scanned PDFs.
 4. Run analysis in a background job with progress updates, so a long document doesn't hold an HTTP request open.
-5. Export submissions to CSV or Excel.
+5. Export responses to Excel, filter them, and see one response on its own page (CSV download is done).
 
 ## How it was built
 

@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Check, ChevronsUpDown, CopyPlus, Loader2, Download, Eye, FilePlus2, FileUp, Files, ListChecks, RotateCw, Search, SquarePen, Trash2, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronsUpDown, CopyPlus, Loader2, Download, Eye, FilePlus2, FileUp, Files, Inbox, ListChecks, RotateCw, Search, SquarePen, Trash2, Users } from "lucide-react";
 import { ShareDialog } from "@/components/editor/share-dialog";
 import { api } from "@/lib/api";
 import { downloadFormJson, duplicateForm, importFormJson } from "@/lib/form-json";
@@ -189,20 +189,19 @@ function List<T extends { id: string }>({
           <ul className="space-y-2.5 md:hidden">
             {shown.map((r) => (
               <li key={r.id} className="rounded-[var(--radius-panel)] border border-rule p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <Link href={href(r)} className="min-w-0 font-medium [overflow-wrap:anywhere]">
-                    {primary(r)}
-                  </Link>
-                  <div className="-mt-1.5 -mr-2 flex shrink-0">{actions(r)}</div>
-                </div>
+                <Link href={href(r)} className="block min-w-0 font-medium [overflow-wrap:anywhere]">
+                  {primary(r)}
+                </Link>
                 <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-2">
                   {cols.map((c) => (
-                    <div key={c.key} className="flex gap-1">
-                      <dt className="text-ink-3">{c.header}:</dt>
-                      <dd>{c.cell(r)}</dd>
+                    <div key={c.key} className="flex min-w-0 max-w-full gap-1">
+                      <dt className="shrink-0 text-ink-3">{c.header}:</dt>
+                      <dd className="min-w-0 [overflow-wrap:anywhere]">{c.cell(r)}</dd>
                     </div>
                   ))}
                 </dl>
+                {/* On phones the actions get their own row, so the name keeps the full width. */}
+                <div className="-mb-1.5 -ml-2 mt-2 flex flex-wrap border-t border-rule pt-1.5">{actions(r)}</div>
               </li>
             ))}
           </ul>
@@ -489,7 +488,7 @@ export function FormList() {
             { key: "fields", header: "Fields", cell: (f) => <span className="tabular">{f.fieldCount}</span>, className: "w-20", sortBy: (f) => f.fieldCount },
             { key: "updated", header: "Updated", cell: (f) => timeAgo(f.updatedAt), className: "w-28", sortBy: (f) => f.updatedAt },
           ]}
-          actionsWidth="w-60"
+          actionsWidth="w-72"
           actions={(f) => (
             <>
               <IconAction label="Preview and fill" href={`/forms/${f.id}`}>
@@ -500,6 +499,9 @@ export function FormList() {
                   <SquarePen />
                 </IconAction>
               )}
+              <IconAction label="Responses" href={`/forms/${f.id}/responses`}>
+                <Inbox />
+              </IconAction>
               {f.role === "owner" && (
                 <IconAction label="Share" onClick={() => setShareFor(f.id)}>
                   <Users />

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using System.Text.Json;
 using DocToForm.Api.Ai;
 using DocToForm.Api.Auth;
@@ -29,6 +30,7 @@ public sealed class DocumentsController(
     // Saves the original file, extracts its structure, and returns the blocks for the preview.
     [HttpPost]
     [RequestSizeLimit(MaxFileBytes + 1024 * 1024)]
+    [EnableRateLimiting("uploads")]
     public async Task<ActionResult<DocumentDetailDto>> Upload(IFormFile? file, CancellationToken ct)
     {
         if (file is null || file.Length == 0)
@@ -149,6 +151,7 @@ public sealed class DocumentsController(
     // POST /api/documents/{id}/analyze
     // Sends the document to the AI and saves the suggested form as a draft.
     [HttpPost("{id:guid}/analyze")]
+    [EnableRateLimiting("ai")]
     public async Task<ActionResult<FormDetailDto>> Analyze(Guid id, CancellationToken ct)
     {
         var doc = await access.OwnedDocuments().FirstOrDefaultAsync(d => d.Id == id, ct);
