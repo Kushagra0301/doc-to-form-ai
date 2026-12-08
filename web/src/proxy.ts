@@ -31,6 +31,7 @@ export default async function proxy(request: NextRequest) {
   return response;
 }
 
+// Static files in public/ (images, and Google's site-verification .html) skip the guard.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\.(?:svg|png|jpg|ico|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\.(?:svg|png|jpg|ico|webp|html|txt)$).*)"],
 };
