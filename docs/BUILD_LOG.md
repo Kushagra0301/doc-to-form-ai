@@ -474,3 +474,12 @@ Not checked yet:
 - A full signed-in session in the browser, and so the sharing dialog and role views against real sessions.
 - The share and fill-access API calls with two real accounts. The scripted version was stopped by the permission check because it changes data.
 - The deploy to Vercel and Render, which needs the new environment variables there.
+
+## Step 37: Sign-in pushed and checked live (8 Dec 2026)
+
+Kushagra set `Auth__SigningKey` and `Auth__ExistingDataOwner` on Render and `API_TOKEN_SECRET`, `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET` on Vercel, then the five unpushed commits went out (0b34e9a to 1651a51).
+
+- The first Render deploy never went live: every request, `/health` included, failed with "Auth:SigningKey must be set and at least 32 characters long", so the health check kept failing and Render kept the old version serving. The saved value was empty or short. A new 64-character key from `RandomNumberGenerator`, set on both Render and Vercel, fixed it.
+- Signed out on live: `/api/me`, `/api/forms` and `/api/documents` answer 401, also with a made-up token; `/health` and the sample answer 200; `/dashboard` and `/forms` redirect to `/auth/sign-in?next=...`.
+- Signed in (Kushagra's Gmail account, the existing-data owner): the web app's token was accepted, so the two secrets match. `/api/me` named the account, and all 15 forms and 17 documents came back with the role owner. A signed file link opened the original Word file.
+- The published DAPA-HFpEF form opens without signing in, as role "filler", without its document id and with fill access Anyone. Its fill page loads. A file request without a signed link answers 404.
