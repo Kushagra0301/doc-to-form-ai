@@ -7,7 +7,8 @@ import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, Check, CircleAlert, Copy, CopyPlus, Download, ExternalLink, Eye, FileQuestion, FileText, ListChecks, Loader2, MoreHorizontal, Redo2, Send, Undo2 } from "lucide-react";
-import { copyFormJson, downloadFormJson, duplicateForm } from "@/lib/form-json";
+import { downloadFormJson, duplicateForm } from "@/lib/form-json";
+import { ActionButton, useCopied, WhyDisabled } from "@/components/ui/action";
 import { api, ApiError } from "@/lib/api";
 import { errorText, keys, useForm } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -98,7 +99,6 @@ function Editor({
   const [version, setVersion] = useState(initialVersion);
   const [save, setSave] = useState<SaveState>("saved");
   const [issues, setIssues] = useState<ValidationIssue[]>(initialIssues);
-  const [publishing, setPublishing] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
   const reviewOn = useReview((r) => r.enabled);
   const checked = useReview((r) => r.checked);
@@ -251,43 +251,57 @@ function Editor({
       });
   }
 
+  // The menu closes on click, so progress shows in a toast that turns into the result.
+  const duplicating = useRef(false);
   async function duplicate() {
+    if (duplicating.current) return;
+    duplicating.current = true;
+    const t = toast.loading("Duplicating form…");
     try {
       await saveNow();
       const copy = await duplicateForm(useEditor.getState().definition!, documentId);
       qc.invalidateQueries({ queryKey: keys.forms });
-      toast.success("Form duplicated", { description: `Now editing “${copy.title}”.` });
+      toast.success("Form duplicated", { id: t, description: `Now editing “${copy.title}”.` });
       router.push(`/forms/${copy.id}/edit`);
     } catch (e) {
-      toast.error("Couldn't duplicate the form", { description: errorText(e) });
+      toast.error("Couldn't duplicate the form", { id: t, description: errorText(e) });
+    } finally {
+      duplicating.current = false;
     }
   }
 
-  function copyJson() {
-    copyFormJson(useEditor.getState().definition!).then(
-      () => toast.success("JSON copied", { description: "The form definition is on your clipboard." }),
-      () => toast.error("Couldn't copy", { description: "Use Download JSON instead." }),
-    );
-  }
-
   // ---- publish ----
-  async function publish() {
-    setPublishing(true);
+  // Saves and publishes; true when it worked. The button shows the tick, then publishDone() moves on.
+  async function publishNow() {
     try {
       await saveNow();
       await api.publishForm(formId);
       qc.invalidateQueries({ queryKey: keys.forms });
-      toast.success("Form published", { description: "People can now fill it in." });
-      router.push(`/forms/${formId}`);
+      return true;
     } catch (e) {
       if (e instanceof ApiError && e.status === 422) {
         toast.error("Fix the problems first", { description: "The list of problems is next to the Publish button." });
         api.validateForm(useEditor.getState().definition!).then(setIssues);
       } else toast.error("Couldn't publish", { description: errorText(e) });
-    } finally {
-      setPublishing(false);
+      return false;
     }
   }
+
+  function publishDone() {
+    toast.success("Form published", { description: "People can now fill it in." });
+    router.push(`/forms/${formId}`);
+  }
+
+  // From the "not checked" dialog: no button to show the tick, so go straight on.
+  async function publish() {
+    if (await publishNow()) publishDone();
+  }
+
+  const publishBlocked = issues.length
+    ? `Fix ${issues.length} problem${issues.length === 1 ? "" : "s"} first`
+    : status === "Published" && save === "saved"
+      ? "Already published. Edit the form to make a new version."
+      : null;
 
   const blocks = doc.data?.blocks ?? [];
   const questionCount = def.sections.reduce((n, s) => n + s.fields.filter((f) => f.type !== "static_text").length, 0);
@@ -345,23 +359,52 @@ function Editor({
           </div>
 
           <div className="flex items-center gap-1">
-            <Tooltip content="Undo (Ctrl+Z)">
-              <Button variant="ghost" size="icon" className="size-9" onClick={undo} disabled={!canUndo} aria-label="Undo">
-                <Undo2 />
-              </Button>
-            </Tooltip>
-            <Tooltip content="Redo (Ctrl+Shift+Z)">
-              <Button variant="ghost" size="icon" className="size-9" onClick={redo} disabled={!canRedo} aria-label="Redo">
-                <Redo2 />
-              </Button>
-            </Tooltip>
+            {canUndo ? (
+              <Tooltip content="Undo (Ctrl+Z)">
+                <Button variant="ghost" size="icon" className="size-9" onClick={undo} aria-label="Undo">
+                  <Undo2 />
+                </Button>
+              </Tooltip>
+            ) : (
+              <WhyDisabled reason="Nothing to undo yet">
+                <Button variant="ghost" size="icon" className="size-9" disabled aria-label="Undo" tabIndex={-1}>
+                  <Undo2 />
+                </Button>
+              </WhyDisabled>
+            )}
+            {canRedo ? (
+              <Tooltip content="Redo (Ctrl+Shift+Z)">
+                <Button variant="ghost" size="icon" className="size-9" onClick={redo} aria-label="Redo">
+                  <Redo2 />
+                </Button>
+              </Tooltip>
+            ) : (
+              <WhyDisabled reason="Nothing to redo">
+                <Button variant="ghost" size="icon" className="size-9" disabled aria-label="Redo" tabIndex={-1}>
+                  <Redo2 />
+                </Button>
+              </WhyDisabled>
+            )}
 
             <IssuesMenu issues={issues} onPick={(p) => selectAndReveal(selectionFromPath(def, p))} />
 
             {status === "Published" && save !== "saved" && (
-              <Button variant="secondary" onClick={() => saveNow().catch((e) => toast.error("Couldn't save", { description: errorText(e) }))}>
+              <ActionButton
+                variant="secondary"
+                doneLabel="Saved"
+                busyLabel="Saving"
+                onAction={() =>
+                  saveNow().then(
+                    () => true,
+                    (e) => {
+                      toast.error("Couldn't save", { description: errorText(e) });
+                      return false;
+                    },
+                  )
+                }
+              >
                 Save as v{version + 1}
-              </Button>
+              </ActionButton>
             )}
             <Button asChild variant="secondary" className="hidden sm:inline-flex">
               <a href={`/forms/${formId}`} target="_blank" rel="noopener" onClick={openPreview}>
@@ -369,15 +412,26 @@ function Editor({
                 Preview
               </a>
             </Button>
-            <MoreMenu onPreview={openPreview} onDuplicate={duplicate} onDownload={() => downloadFormJson(useEditor.getState().definition!)} onCopy={copyJson} />
-            <Tooltip content={issues.length ? `Fix ${issues.length} problem${issues.length === 1 ? "" : "s"} first` : status === "Published" && save === "saved" ? "Already published" : "Make the form available to fill in"}>
-              <span>
-                <Button onClick={() => (unchecked.length > 0 && status !== "Published" ? setConfirmPublish(true) : publish())} loading={publishing} disabled={issues.length > 0 || (status === "Published" && save === "saved")}>
-                  {!publishing && <Send />}
-                  Publish
-                </Button>
-              </span>
-            </Tooltip>
+            <MoreMenu onPreview={openPreview} onDuplicate={duplicate} onDownload={() => downloadFormJson(useEditor.getState().definition!)} />
+            <WhyDisabled reason={publishBlocked}>
+              <ActionButton
+                disabled={!!publishBlocked}
+                tabIndex={publishBlocked ? -1 : undefined}
+                doneLabel="Published"
+                busyLabel="Publishing"
+                onAction={async () => {
+                  if (unchecked.length > 0 && status !== "Published") {
+                    setConfirmPublish(true);
+                    return "cancel";
+                  }
+                  return publishNow();
+                }}
+                onDone={publishDone}
+              >
+                <Send />
+                Publish
+              </ActionButton>
+            </WhyDisabled>
           </div>
         </div>
 
@@ -474,17 +528,8 @@ function PaneHeader({ icon: Icon, label, className, children }: { icon: React.El
   );
 }
 
-function MoreMenu({
-  onPreview,
-  onDuplicate,
-  onDownload,
-  onCopy,
-}: {
-  onPreview: () => void;
-  onDuplicate: () => void;
-  onDownload: () => void;
-  onCopy: () => void;
-}) {
+function MoreMenu({ onPreview, onDuplicate, onDownload }: { onPreview: () => void; onDuplicate: () => void; onDownload: () => void }) {
+  const { copied, copy } = useCopied();
   return (
     <Menu>
       <Tooltip content="More">
@@ -509,10 +554,19 @@ function MoreMenu({
           <Download />
           Download JSON
         </MenuItem>
-        <MenuItem onSelect={onCopy}>
-          <Copy />
-          Copy JSON
+        {/* Stays open for a moment so "Copied" can be seen where the click happened. */}
+        <MenuItem
+          onSelect={(e) => {
+            e.preventDefault();
+            copy(() => JSON.stringify(useEditor.getState().definition, null, 2));
+          }}
+        >
+          {copied ? <Check className="animate-[pop_250ms_var(--ease-spring)]" /> : <Copy />}
+          {copied ? "Copied" : "Copy JSON"}
         </MenuItem>
+        <span role="status" className="sr-only">
+          {copied ? "JSON copied" : ""}
+        </span>
       </MenuContent>
     </Menu>
   );

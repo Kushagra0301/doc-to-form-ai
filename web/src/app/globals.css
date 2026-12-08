@@ -39,6 +39,8 @@
 
   --shadow-float-value: 0 8px 24px -8px rgb(0 0 0 / 0.18), 0 2px 6px -2px rgb(0 0 0 / 0.08);
   --ease-out-value: cubic-bezier(0.16, 1, 0.3, 1);
+  /* A light spring (overshoots about 8%) for switches and ticks. */
+  --ease-spring-value: linear(0, 0.38 8%, 0.82 18%, 1.06 30%, 1.08 38%, 1.03 50%, 0.99 64%, 1);
 }
 
 .dark {
@@ -118,6 +120,7 @@
   --radius-card: 16px;
   --shadow-float: var(--shadow-float-value);
   --ease-out: var(--ease-out-value);
+  --ease-spring: var(--ease-spring-value);
 }
 
 @layer base {
@@ -272,3 +275,16 @@ body:has([data-focus-mode]:not([style*="display: none"], [style*="display: none"
 body:has([data-standalone]:not([style*="display: none"], [style*="display: none"] *)) [data-app-chrome] {
   display: none;
 }
+
+/* The tick that replaces a spinner when an action has worked. */
+@keyframes pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+

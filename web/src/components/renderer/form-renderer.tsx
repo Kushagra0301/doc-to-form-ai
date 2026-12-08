@@ -12,6 +12,7 @@ import { buildSchema, defaultValues, toSubmission, type FormValues } from "@/lib
 import type { FormDefinition } from "@/lib/form-schema";
 import { Button } from "@/components/ui/button";
 import { FieldControl } from "./field-control";
+import { useShake } from "@/components/ui/action";
 
 // Renders a form definition as a working form.
 // mode "live": a published form; Submit saves a response through the API.
@@ -84,7 +85,11 @@ export function FormRenderer({ definition, formId, mode }: { definition: FormDef
     });
   const allFolded = folded.size === definition.sections.length;
 
+  // The submit button shakes once when the answers can't be sent; the summary says why.
+  const [submitScope, shakeSubmit] = useShake<HTMLDivElement>();
+
   function showSummary(errs?: FieldErrors<FormValues>) {
+    shakeSubmit();
     // Open any folded section that has a problem in it.
     if (errs) {
       const bad = new Set(Object.keys(errs).map(sectionOf).filter(Boolean) as string[]);
@@ -123,7 +128,10 @@ export function FormRenderer({ definition, formId, mode }: { definition: FormDef
         for (const [key, messages] of Object.entries(e.errors)) methods.setError(key, { message: messages[0] });
         setServerError("Some answers need fixing.");
         showSummary();
-      } else setServerError(e instanceof ApiError ? (e.detail ?? e.title) : "Couldn't send the form. Try again.");
+      } else {
+        setServerError(e instanceof ApiError ? (e.detail ?? e.title) : "Couldn't send the form. Try again.");
+        shakeSubmit();
+      }
     }
   }
 
@@ -284,9 +292,11 @@ export function FormRenderer({ definition, formId, mode }: { definition: FormDef
                 {mode === "preview" ? "Preview: answers are checked but not saved." : "Fields without “Optional” must be filled in."}
               </p>
             </div>
-            <Button type="submit" size="lg" loading={methods.formState.isSubmitting}>
-              {mode === "preview" ? "Check answers" : "Submit form"}
-            </Button>
+            <div ref={submitScope}>
+              <Button type="submit" size="lg" loading={methods.formState.isSubmitting}>
+                {mode === "preview" ? "Check answers" : "Submit form"}
+              </Button>
+            </div>
           </div>
         </div>
       </form>

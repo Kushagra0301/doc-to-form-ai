@@ -7,6 +7,7 @@ import { errorText, useForm } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, Skeleton } from "@/components/ui/misc";
+import { CopyButton } from "@/components/ui/action";
 import { PageHeader } from "@/components/page-header";
 import { FormRenderer } from "@/components/renderer/form-renderer";
 
@@ -60,12 +61,15 @@ export function FormFill({ params }: { params: Promise<{ id: string }> }) {
         title={f.definition.title}
         description={f.definition.description}
         actions={
-          <Button asChild variant="secondary">
-            <Link href={`/forms/${f.id}/edit`}>
-              <SquarePen />
-              Edit form
-            </Link>
-          </Button>
+          <>
+            {live && <CopyButton text={() => window.location.href} label="Copy link" copiedLabel="Link copied" />}
+            <Button asChild variant="secondary">
+              <Link href={`/forms/${f.id}/edit`}>
+                <SquarePen />
+                Edit form
+              </Link>
+            </Button>
+          </>
         }
       >
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-ink-2">

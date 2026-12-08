@@ -66,6 +66,8 @@ Quiet and fast, exponential ease-out (`cubic-bezier(0.16, 1, 0.3, 1)`), 120-200m
 - Draggable rows lift with a shadow while dragged; others slide out of the way.
 - The highlighter wash fades in over 250ms when a field is selected. This is the one authored moment.
 - Analysis progress steps tick in one by one.
+- Every button that calls the server answers: spinner (and no second click), then a tick and a word, or a shake when it fails. Greyed-out buttons say why. Removals that are safe to take back show Undo. One version of each, in `components/ui/action.tsx`.
+- Switches and the "checked" tick use a light spring (`--ease-spring`).
 - Everything respects `prefers-reduced-motion`.
 
 A few motion pieces live in `web/src/components/motion/`, adapted from outside libraries and kept to the tokens above:

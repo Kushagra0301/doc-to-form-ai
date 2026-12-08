@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { errorText, keys, useDeleteItem, useDocument } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn, formatBytes, formatDate } from "@/lib/utils";
+import { WhyDisabled } from "@/components/ui/action";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/menu";
 import { EmptyState, Skeleton } from "@/components/ui/misc";
@@ -199,7 +200,7 @@ function AnalysePanel({
   if (running) {
     const current = STEPS.findLastIndex((s) => seconds >= s.after);
     return (
-      <div className="rounded-[var(--radius-panel)] border border-rule p-5" aria-live="polite">
+      <div className="rounded-[var(--radius-panel)] border border-rule p-5">
         <ScanButton icon={<Sparkles />} active disabled={false} className="mb-4 w-full" label="Analysing with AI">
           Scanning document
         </ScanButton>
@@ -215,7 +216,17 @@ function AnalysePanel({
             </li>
           ))}
         </ol>
-        <p className="tabular mt-4 text-[12px] text-ink-3">{seconds} s</p>
+        {/* The server doesn't report progress, so this bar measures time against a typical run
+            (about 45 s) and stops short of the end until the form arrives. */}
+        <div className="mt-4 h-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+          <div className="h-full rounded-full bg-primary transition-[width] duration-500 ease-linear" style={{ width: `${Math.min(92, (seconds / 45) * 100)}%` }} />
+        </div>
+        <p className="tabular mt-2 text-[12px] text-ink-3">
+          {seconds} s{seconds > 60 ? " · Longer than usual. Large documents take a few minutes." : ""}
+        </p>
+        <p role="status" className="sr-only">
+          {STEPS[current]?.label}
+        </p>
       </div>
     );
   }
@@ -247,16 +258,18 @@ function AnalysePanel({
             </Link>
           </Button>
         )}
-        {latestFormId ? (
-          <Button size="lg" variant="secondary" onClick={onStart} disabled={disabled}>
-            <Sparkles />
-            Analyse again
-          </Button>
-        ) : (
-          <ScanButton icon={<Sparkles />} onClick={onStart} disabled={disabled} className="w-full">
-            {error ? "Try analysis again" : "Analyse with AI"}
-          </ScanButton>
-        )}
+        <WhyDisabled reason={disabled ? "No text was found in this document, so there's nothing to analyse." : null} className="w-full">
+          {latestFormId ? (
+            <Button size="lg" variant="secondary" onClick={onStart} disabled={disabled} className="w-full">
+              <Sparkles />
+              Analyse again
+            </Button>
+          ) : (
+            <ScanButton icon={<Sparkles />} onClick={onStart} disabled={disabled} className="w-full">
+              {error ? "Try analysis again" : "Analyse with AI"}
+            </ScanButton>
+          )}
+        </WhyDisabled>
       </div>
     </div>
   );

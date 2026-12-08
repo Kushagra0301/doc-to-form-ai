@@ -8,6 +8,7 @@ import { dateLimit, emptyRow, type FormValues, type Row } from "@/lib/build-zod"
 import { cn } from "@/lib/utils";
 import { Input, NativeSelect, Textarea } from "@/components/ui/inputs";
 import { Button } from "@/components/ui/button";
+import { undoToast } from "@/components/ui/action";
 
 // The signature pad touches the canvas, so it only loads in the browser.
 const SignatureField = dynamic(() => import("./signature-field").then((m) => m.SignatureField), {
@@ -263,8 +264,13 @@ function Control({ field: f, invalid, describedBy }: { field: FormField; invalid
 
 // Fixed tables have one row per item from the document; repeating tables let the user add rows.
 function TableControl({ field: f, describedBy }: { field: FormField; describedBy?: string }) {
-  const { control, register, formState } = useFormContext<FormValues>();
-  const { fields: rows, append, remove } = useFieldArray({ control, name: f.id as never });
+  const { control, register, formState, getValues } = useFormContext<FormValues>();
+  const { fields: rows, append, remove, insert } = useFieldArray({ control, name: f.id as never });
+  function removeRow(i: number) {
+    const row = structuredClone(getValues(`${f.id}.${i}` as never));
+    remove(i);
+    undoToast(`Row ${i + 1} removed`, () => insert(Math.min(i, (getValues(f.id as never) as unknown as unknown[]).length), row as never));
+  }
   const fixed = f.type === "table";
   // Read-only columns only have text to show in fixed tables, one value per row.
   const columns = (f.columns ?? []).filter((c) => fixed || c.type !== "static");
@@ -324,7 +330,7 @@ function TableControl({ field: f, describedBy }: { field: FormField; describedBy
                     <td className="px-1 py-1.5">
                       <button
                         type="button"
-                        onClick={() => remove(i)}
+                        onClick={() => removeRow(i)}
                         className="grid size-9 place-items-center rounded-[var(--radius-control)] text-ink-2 hover:bg-danger-tint hover:text-danger"
                         aria-label={`Remove row ${i + 1}`}
                       >

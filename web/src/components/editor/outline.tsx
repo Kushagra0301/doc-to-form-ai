@@ -19,6 +19,7 @@ import type { FormField, FormSection, ValidationIssue } from "@/lib/form-schema"
 import { newSection, uniqueId, useEditor } from "@/lib/editor-store";
 import { useReview } from "@/lib/review";
 import { cn } from "@/lib/utils";
+import { undoToast } from "@/components/ui/action";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { FieldEditor, IconBtn } from "./field-editor";
@@ -227,7 +228,7 @@ function SectionCard({
               isChecked ? "border-transparent bg-success-tint text-success" : "border-rule text-ink-2 hover:border-rule-strong hover:text-ink",
             )}
           >
-            <Check className="size-3.5" />
+            <Check key={String(isChecked)} className={cn("size-3.5", isChecked && "animate-[pop_250ms_var(--ease-spring)]")} />
             {isChecked ? "Checked" : "Mark checked"}
           </button>
         )}
@@ -256,8 +257,13 @@ function SectionCard({
             <MenuItem
               danger
               onSelect={() => {
+                const removed = structuredClone(s);
                 update((d) => void d.sections.splice(index, 1));
                 select(null);
+                // Put it back where it was, even if other edits happened since.
+                undoToast(`Section “${s.title || "Untitled"}” deleted`, () =>
+                  update((d) => void d.sections.splice(Math.min(index, d.sections.length), 0, removed)),
+                );
               }}
             >
               <Trash2 />
@@ -288,8 +294,12 @@ function SectionCard({
                       select({ kind: "field", sectionId: s.id, fieldId: copy.id });
                     }}
                     onDelete={() => {
+                      const removed = structuredClone(f);
                       editSection((sec) => void sec.fields.splice(fi, 1));
                       select(null);
+                      undoToast(f.type === "static_text" ? "Text deleted" : `“${f.label || "Untitled question"}” deleted`, () =>
+                        editSection((sec) => void sec.fields.splice(Math.min(fi, sec.fields.length), 0, removed)),
+                      );
                     }}
                   />
                 ))}

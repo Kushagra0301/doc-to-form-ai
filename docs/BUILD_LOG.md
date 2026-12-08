@@ -380,3 +380,19 @@ Kushagra, on the quarterly review form: the Variance (%) column should fill itse
 - The fill-in form folds: each section header is a button with "N of M answered", plus "Collapse all sections". A folded section stays in the page, so its answers are kept and checked, and a failed submit opens any folded section with a problem in it. The editor has "Collapse all" / "Expand all" too, and a section opens again when something in it is selected.
 - 120 backend tests pass (12 new). `dotnet watch` in the API container didn't pick up the new files; `docker compose restart api` did.
 
+## Step 32: Buttons that answer every click
+
+Kushagra asked for 14 button patterns, used only where they help, after approving the list. A web app on Framer Motion has no haptics or Liquid Glass, and nothing here is liked, paid for or booked, so hold-to-fill, slide-to-confirm, heart pop, plus menu, glass and haptics were left out, and grow-to-screen waits until after the deadline. What was built, in `components/ui/action.tsx`:
+
+- `ActionButton`: spinner while working (and no second click), then a tick and a word ("Published", "Saved") for 1.2 s, or a shake when it fails. Used for Publish and "Save as vN". Publish shows its tick before changing page; when sections aren't checked it hands over to the confirm dialog with no tick.
+- `useShake`: the submit button shakes on a failed submit or a server error, and Import JSON shakes on a bad file. The error summary and toasts say why.
+- `useCopied` / `CopyButton`: Copy JSON in the editor menu turns into "Copied" in place; published forms get a "Copy link" button that turns into "Link copied".
+- `WhyDisabled`: a greyed-out button says why, on hover and keyboard focus and to screen readers: Publish ("Fix 2 problems first", "Already published"), Undo and Redo ("Nothing to undo yet"), and Analyse when a document has no text.
+- `undoToast`: deleting a field or section in the editor, and removing a row in a form, shows a toast with Undo that puts it back where it was, even after other edits.
+- The Forms list's Duplicate and Download JSON show a spinner, then a tick. Duplicate in the editor menu shows "Duplicating…" in a toast that turns into the result.
+- Switches move with a light spring (a CSS `linear()` curve), and the Mark checked tick pops.
+- Analysing a document: a bar measures time against a typical 45 s run and stops short of the end (the server doesn't report progress, so it doesn't pretend to), with a note after a minute. The panel used to re-announce the seconds to screen readers twice a second; now only the step changes are announced.
+- Every state has a screen-reader announcement, and reduced motion keeps the state changes but drops the shake, pop and spring.
+- Found while testing: three quick clicks on Duplicate made two copies, because the guard read React state, which hadn't re-rendered between clicks. Both `ActionButton` and the row actions now guard with a ref; three clicks make one copy.
+- Checked in the browser on the local API: Copy JSON, delete a field and Undo (back in the same place), Publish through the dialog and with a tick, Copy link, a removed order line coming back with its values and line total, the empty-submit summary, and Duplicate under fast clicks.
+

@@ -5,9 +5,10 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CopyPlus, Download, Eye, FilePlus2, FileUp, Files, ListChecks, RotateCw, Search, SquarePen, Trash2 } from "lucide-react";
+import { Check, CopyPlus, Loader2, Download, Eye, FilePlus2, FileUp, Files, ListChecks, RotateCw, Search, SquarePen, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { downloadFormJson, duplicateForm, importFormJson } from "@/lib/form-json";
+import { useShake } from "@/components/ui/action";
 import { errorText, keys, useDeleteItem, useDocuments, useForms } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
 import type { DocumentStatus, FormStatus } from "@/lib/form-schema";
@@ -160,7 +161,22 @@ function List<T extends { id: string }>({
   );
 }
 
-function IconAction({ label, href, onClick, children, danger }: { label: string; href?: string; onClick?: () => void; children: React.ReactNode; danger?: boolean }) {
+// state "busy" shows a spinner and blocks clicks; "done" shows a tick for a moment.
+function IconAction({
+  label,
+  href,
+  onClick,
+  children,
+  danger,
+  state,
+}: {
+  label: string;
+  href?: string;
+  onClick?: () => void;
+  children: React.ReactNode;
+  danger?: boolean;
+  state?: "busy" | "done";
+}) {
   const cls = cn(
     "grid size-9 place-items-center rounded-[var(--radius-control)] transition-colors [&_svg]:size-4",
     danger ? "text-ink-2 hover:bg-danger-tint hover:text-danger" : "text-ink-2 hover:bg-surface-2 hover:text-ink",
@@ -172,8 +188,8 @@ function IconAction({ label, href, onClick, children, danger }: { label: string;
           {children}
         </Link>
       ) : (
-        <button type="button" onClick={onClick} className={cls} aria-label={label}>
-          {children}
+        <button type="button" onClick={onClick} className={cls} aria-label={state === "busy" ? `${label}: working` : state === "done" ? `${label}: done` : label} aria-busy={state === "busy" || undefined} disabled={state === "busy"}>
+          {state === "busy" ? <Loader2 className="animate-spin" /> : state === "done" ? <Check className="animate-[pop_250ms_var(--ease-spring)] text-success" /> : children}
         </button>
       )}
     </Tooltip>
@@ -288,25 +304,48 @@ export function FormList() {
   const qc = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
-
-  async function duplicate(id: string) {
+  const [importScope, shakeImport] = useShake<HTMLDivElement>();
+  // Which row action is working or just finished, e.g. { "duplicate:<id>": "busy" }.
+  const [rowState, setRowState] = useState<Record<string, "busy" | "done">>({});
+  // A ref, not state, guards against a second click: two quick clicks arrive before a re-render.
+  const running = useRef(new Set<string>());
+  async function rowAction(key: string, work: () => Promise<void>) {
+    if (running.current.has(key)) return;
+    running.current.add(key);
+    setRowState((r) => ({ ...r, [key]: "busy" }));
     try {
-      const f = await api.getForm(id);
-      const copy = await duplicateForm(f.definition, f.documentId);
-      qc.invalidateQueries({ queryKey: keys.forms });
-      toast.success("Form duplicated", { description: `“${copy.title}” is a new draft.` });
-    } catch (e) {
-      toast.error("Couldn't duplicate the form", { description: errorText(e) });
+      await work();
+      setRowState((r) => ({ ...r, [key]: "done" }));
+      setTimeout(() => setRowState((r) => without(r, key)), 1200);
+    } catch {
+      setRowState((r) => without(r, key));
+    } finally {
+      running.current.delete(key);
     }
   }
 
-  async function download(id: string) {
-    try {
-      downloadFormJson((await api.getForm(id)).definition);
-    } catch (e) {
-      toast.error("Couldn't download the JSON", { description: errorText(e) });
-    }
-  }
+  const duplicate = (id: string) =>
+    rowAction(`duplicate:${id}`, async () => {
+      try {
+        const f = await api.getForm(id);
+        const copy = await duplicateForm(f.definition, f.documentId);
+        qc.invalidateQueries({ queryKey: keys.forms });
+        toast.success("Form duplicated", { description: `“${copy.title}” is a new draft.` });
+      } catch (e) {
+        toast.error("Couldn't duplicate the form", { description: errorText(e) });
+        throw e;
+      }
+    });
+
+  const download = (id: string) =>
+    rowAction(`download:${id}`, async () => {
+      try {
+        downloadFormJson((await api.getForm(id)).definition);
+      } catch (e) {
+        toast.error("Couldn't download the JSON", { description: errorText(e) });
+        throw e;
+      }
+    });
 
   async function importFile(file: File | undefined) {
     if (!file) return;
@@ -318,6 +357,7 @@ export function FormList() {
       router.push(`/forms/${created.id}/edit`);
     } catch (e) {
       toast.error("Couldn't import the form", { description: e instanceof Error && !("status" in e) ? e.message : errorText(e) });
+      shakeImport();
     } finally {
       setImporting(false);
       if (fileInput.current) fileInput.current.value = "";
@@ -333,10 +373,12 @@ export function FormList() {
         actions={
           <>
             <input ref={fileInput} type="file" accept=".json,application/json" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => importFile(e.target.files?.[0])} />
-            <Button variant="secondary" className="h-10" loading={importing} onClick={() => fileInput.current?.click()}>
-              {!importing && <FileUp />}
-              Import JSON
-            </Button>
+            <div ref={importScope}>
+              <Button variant="secondary" className="h-10" loading={importing} onClick={() => fileInput.current?.click()}>
+                {!importing && <FileUp />}
+                Import JSON
+              </Button>
+            </div>
             <Button asChild className="h-10">
               <Link href="/documents/new">
                 <FilePlus2 />
@@ -370,10 +412,10 @@ export function FormList() {
               <IconAction label="Edit form" href={`/forms/${f.id}/edit`}>
                 <SquarePen />
               </IconAction>
-              <IconAction label="Duplicate form" onClick={() => duplicate(f.id)}>
+              <IconAction label="Duplicate form" state={rowState[`duplicate:${f.id}`]} onClick={() => duplicate(f.id)}>
                 <CopyPlus />
               </IconAction>
-              <IconAction label="Download JSON" onClick={() => download(f.id)}>
+              <IconAction label="Download JSON" state={rowState[`download:${f.id}`]} onClick={() => download(f.id)}>
                 <Download />
               </IconAction>
               <IconAction label="Delete form" danger onClick={() => ask({ kind: "form", id: f.id, name: f.title })}>
@@ -402,4 +444,10 @@ export function FormList() {
       {dialog}
     </div>
   );
+}
+
+function without<T>(obj: Record<string, T>, key: string) {
+  const next = { ...obj };
+  delete next[key];
+  return next;
 }
