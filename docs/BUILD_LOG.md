@@ -487,3 +487,7 @@ Kushagra set `Auth__SigningKey` and `Auth__ExistingDataOwner` on Render and `API
 ## Step 38: A bad signing key stops the API at startup (8 Dec 2026)
 
 After Step 37's failed deploy, the API now checks `Auth:SigningKey` before it starts serving. A missing or short key ends startup with "Auth:SigningKey must be set and at least 32 characters long", so Render marks the deploy failed within seconds and shows that line, instead of failing every request for 15 minutes of health checks. `dotnet ef` runs `Program.cs` too, without the key, so the check is skipped at design time (`EF.IsDesignTime`). Checked: a container started with a short key exits with that message; `dotnet ef migrations has-pending-model-changes` still works without a key; 143 tests pass; the local API starts.
+
+## Step 39: A privacy page, for publishing Google sign-in (8 Dec 2026)
+
+Kushagra created his own Google OAuth client so Google's screen names Doc-to-Form instead of Neon. Google kept "Publish app" greyed out: an app open to every Google account needs a privacy policy link, and the app had none. `/privacy` now says what is stored (account, documents, forms, answers, the activity log), who can see it, who handles it (Neon and Render in Singapore, Vercel, OpenAI when a document is analysed, Google for its sign-in), that the only cookie is the session one, and how to remove data. It is open without sign-in (`proxy.ts`), linked from the landing page footer and under the sign-in form. It names no personal email; account removal goes through the GitHub repository's issues.

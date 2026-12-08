@@ -329,6 +329,15 @@ export function SignIn({ next, startWith }: { next: string; startWith: "sign-in"
               </button>
             </div>
           )}
+          {(mode === "sign-in" || mode === "sign-up") && (
+            <p className="mt-6 text-[12px] text-ink-3">
+              By continuing you agree to how we handle data, described in{" "}
+              <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">
+                Privacy
+              </Link>
+              .
+            </p>
+          )}
           {mode === "forgot" && (
             <button type="button" className="mt-4 flex items-center gap-1 text-[13px] text-ink-2 hover:text-ink" onClick={() => go("sign-in")}>
               <ArrowLeft className="size-3.5" />

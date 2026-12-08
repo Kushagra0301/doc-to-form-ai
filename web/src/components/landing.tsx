@@ -69,6 +69,9 @@ export function Landing() {
               {n.label}
             </Link>
           ))}
+          <Link href="/privacy" className="hover:text-ink sm:ml-auto">
+            Privacy
+          </Link>
         </nav>
       </footer>
     </div>

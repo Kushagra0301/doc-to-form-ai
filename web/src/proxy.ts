@@ -6,7 +6,7 @@ import { auth } from "@/lib/auth/server";
 // decides who may answer it, and the API enforces that.
 //
 // Neon's guard also finishes a Google sign-in when the browser comes back, so it runs on every page.
-const ALWAYS_OPEN = ["/", "/api/token", "/api/keep-alive"];
+const ALWAYS_OPEN = ["/", "/privacy", "/api/token", "/api/keep-alive"];
 const LOGIN = "/auth/sign-in";
 
 const workspace = auth.middleware({ loginUrl: LOGIN, publicRoutes: ALWAYS_OPEN });
