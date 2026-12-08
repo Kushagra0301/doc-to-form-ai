@@ -396,3 +396,16 @@ Kushagra asked for 14 button patterns, used only where they help, after approvin
 - Found while testing: three quick clicks on Duplicate made two copies, because the guard read React state, which hadn't re-rendered between clicks. Both `ActionButton` and the row actions now guard with a ref; three clicks make one copy.
 - Checked in the browser on the local API: Copy JSON, delete a field and Undo (back in the same place), Publish through the dialog and with a tick, Copy link, a removed order line coming back with its values and line total, the empty-submit summary, and Duplicate under fast clicks.
 
+
+## Step 33: Push and live recheck (8 Dec 2026)
+
+Pushed the five commits from steps 28 to 32. Vercel picked up the new build within a minute without a manual deployment. Render took about a minute more; the live `/api/forms/validate` now rejects a formula that names a field that doesn't exist.
+
+Checked on the live site in a fresh tab:
+
+- The Primer palette, and the Duplicate and Download JSON row actions plus Import JSON on the Forms list.
+- The editor's document and form panels with their headers, Collapse all, Mark checked, and the More menu (Duplicate form, Download JSON, Copy JSON).
+- "Analyse again" on the quarterly review showed the new progress bar and finished in about 50 s. The live AI gave the KPI table's Variance (%) column the formula `round((actual - target) / target * 100, 1)`.
+- Preview opened in a new tab. A target of 500 and an actual of 540 showed a variance of 8 in the read-only calculated cell.
+
+The fresh analysis added one more draft form on live (the list now has 13). Three unanalysed copies of `Penspace_Mobile_Release_Readiness_Review.pdf` from 7 Dec are also on the Documents page; they weren't uploaded in this session.
