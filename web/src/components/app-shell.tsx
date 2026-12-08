@@ -11,7 +11,7 @@ import { LogIn, LogOut, Menu, Plus, Search, X } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import { forgetToken } from "@/lib/api";
 import { Menu as DropMenu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
-import { HOME, NAV, UPLOAD } from "@/lib/nav";
+import { BUILD, HOME, NAV, UPLOAD } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { useForms as useFormsQuery } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -115,9 +115,9 @@ function Sidebar() {
   const formsQuery = useFormsQuery();
   const drafts = hydrated ? formsQuery.data?.filter((f) => f.status === "Draft").length : undefined;
 
-  // Upload has its own button above, so it doesn't also light up Documents.
+  // Upload and Build have their own buttons above, so they don't also light up Documents or Forms.
   const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname.startsWith(href) && !(href === "/documents" && pathname === UPLOAD.href);
+    href === "/" ? pathname === "/" : pathname.startsWith(href) && pathname !== UPLOAD.href && pathname !== BUILD.href;
   const nav = [HOME, ...NAV].map((n) => ({ ...n, active: isActive(n.href), count: n.href === "/forms" ? drafts : undefined }));
 
   return (
@@ -133,6 +133,15 @@ function Sidebar() {
       >
         <Plus className="size-4" />
         Upload document
+      </Link>
+
+      <Link
+        href={BUILD.href}
+        aria-current={pathname === BUILD.href ? "page" : undefined}
+        className="mb-3 flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-rule text-[14px] font-medium transition-colors hover:bg-surface-2 aria-[current=page]:bg-surface-2"
+      >
+        <BUILD.icon className="size-4" />
+        {BUILD.label}
       </Link>
 
       <button

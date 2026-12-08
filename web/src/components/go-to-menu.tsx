@@ -5,7 +5,7 @@ import { Menu as MenuIcon, Search } from "lucide-react";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Tooltip } from "@/components/ui/misc";
 import { openCommandMenu } from "@/components/command-menu";
-import { HOME, NAV, UPLOAD } from "@/lib/nav";
+import { BUILD, HOME, NAV, UPLOAD } from "@/lib/nav";
 
 // For full-screen pages that hide the sidebar (the form editor): every page in one menu.
 // onNavigate runs before leaving, so the editor can save first.
@@ -21,7 +21,7 @@ export function GoToMenu({ onNavigate }: { onNavigate?: () => void }) {
         </MenuTrigger>
       </Tooltip>
       <MenuContent align="start" className="min-w-52">
-        {[HOME, ...NAV, UPLOAD].map((n) => (
+        {[HOME, ...NAV, UPLOAD, BUILD].map((n) => (
           <MenuItem key={n.href} asChild>
             <Link href={n.href} onClick={onNavigate}>
               <n.icon />

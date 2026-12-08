@@ -64,7 +64,7 @@ async function authHeader(): Promise<Record<string, string>> {
 function signInAgain() {
   if (typeof window === "undefined") return;
   const here = window.location.pathname + window.location.search;
-  if (/^\/forms\/[^/]+\/?$/.test(window.location.pathname)) return; // the fill page shows its own message
+  if (/^\/forms\/(?!new\/?$)[^/]+\/?$/.test(window.location.pathname)) return; // the fill page shows its own message
   // A full page load on purpose: it drops every cached query and token from the old session.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign(`/auth/sign-in?next=${encodeURIComponent(here)}`);

@@ -12,8 +12,8 @@ const LOGIN = "/auth/sign-in";
 const workspace = auth.middleware({ loginUrl: LOGIN, publicRoutes: ALWAYS_OPEN });
 const fillPage = auth.middleware({ loginUrl: LOGIN, publicRoutes: [...ALWAYS_OPEN, "/forms"] });
 
-// /forms/<id> is the fill page; /forms (the list) and /forms/<id>/edit are the workspace.
-const isFillPage = (path: string) => /^\/forms\/[^/]+\/?$/.test(path);
+// /forms/<id> is the fill page; /forms (the list), /forms/new and /forms/<id>/edit are the workspace.
+const isFillPage = (path: string) => /^\/forms\/(?!new\/?$)[^/]+\/?$/.test(path);
 
 export default async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;

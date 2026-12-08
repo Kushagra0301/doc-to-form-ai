@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog } from "radix-ui";
 import { CornerDownLeft, FileText, Moon, Search, SquarePen } from "lucide-react";
-import { HOME, NAV, UPLOAD } from "@/lib/nav";
+import { BUILD, HOME, NAV, UPLOAD } from "@/lib/nav";
 import { useDocuments, useForms } from "@/lib/queries";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -53,7 +53,7 @@ export function CommandMenu() {
   const items = useMemo<Item[]>(() => {
     const go = (href: string) => () => router.push(href);
     const base: Item[] = [
-      ...[HOME, ...NAV, UPLOAD].map<Item>((n) => ({ id: `go-${n.href}`, group: "Go to", label: n.label, icon: n.icon, run: go(n.href) })),
+      ...[HOME, ...NAV, UPLOAD, BUILD].map<Item>((n) => ({ id: `go-${n.href}`, group: "Go to", label: n.label, icon: n.icon, run: go(n.href) })),
       { id: "theme", group: "Actions", label: theme === "dark" ? "Switch to light theme" : "Switch to dark theme", icon: Moon, run: toggle },
     ];
     const f = (forms.data ?? []).map<Item>((x) => ({
