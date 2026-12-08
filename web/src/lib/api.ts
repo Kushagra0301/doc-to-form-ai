@@ -148,7 +148,6 @@ export const api = {
   // Forms
   listForms: () => request<FormSummary[]>("/api/forms"),
   getForm: (id: string) => request<FormDetail>(`/api/forms/${id}`),
-  sampleForm: () => request<FormDefinition>("/api/forms/sample"),
   createForm: (definition: FormDefinition, documentId?: string | null) =>
     request<FormDetail>("/api/forms", { method: "POST", body: JSON.stringify({ definition, documentId }) }),
   saveForm: (id: string, definition: FormDefinition) =>

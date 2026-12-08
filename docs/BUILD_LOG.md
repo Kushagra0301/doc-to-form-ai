@@ -569,3 +569,14 @@ Analysing the DAPA protocol again after Step 46 still gave the sign-off question
 `PersonalDefaults.Clear` now runs on the AI output, for a whole analysis and for a rewritten section. It removes the default from dates, email and phone fields, choices, checkboxes and signatures, and from every question in a section that has a signature field. Text and number questions elsewhere keep theirs, so study facts such as the protocol number, sponsor and title still start filled in. Defaults the owner sets in the editor are not touched.
 
 Checked: 168 API tests (9 new) pass.
+
+## Step 49: Repository clean-up (8 Dec 2026)
+
+Removed what the app and its setup don't use:
+- `GET /api/forms/sample`, its form file `api/Samples/dapa-hfpef.form.json` and the client call. Nothing in the web app called it any more, and it was one of the endpoints open without sign-in.
+- `docs/DEMO_SCRIPT.md` (no demo video is planned) and `docs/UX_CHECKLIST.md` (its rules are in DESIGN.md and the code).
+- `CLAUDE.md`, `web/AGENTS.md` and `.claude/launch.json` are local Claude Code files. They stay on this laptop and are now in `.gitignore`, with `.mcp.json` and the rest of `.claude/`.
+
+Kept on purpose: both `.env.example` files (the README's setup copies them, and they list every setting without values), the Google verification file in `web/public/` (Google checks it for the sign-in branding), `render.yaml`, `web/vercel.json` (the keep-alive cron) and `DESIGN.md`.
+
+Checked: 168 API tests, typecheck and lint pass.

@@ -11,15 +11,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DocToForm.Api.Controllers;
 
-// Every endpoint needs a signed-in user except the three a person filling in a form uses:
-// reading a published form, sending answers, and the sample. Permission rules: Auth/Access.cs.
+// Every endpoint needs a signed-in user except the two a person filling in a form uses:
+// reading a published form and sending answers. Permission rules: Auth/Access.cs.
 [ApiController]
 [Route("api/forms")]
 public sealed class FormsController(
     AppDbContext db,
     Access access,
     IFormGenerator generator,
-    IWebHostEnvironment env,
     ILogger<FormsController> log) : ControllerBase
 {
     private CurrentUser Me => access.User;
@@ -80,18 +79,7 @@ public sealed class FormsController(
             : Problem(statusCode: 401, title: "Sign in to fill in this form", detail: "The owner of this form asks people to sign in first.");
     }
 
-    // GET /api/forms/sample  -> a hand-made form for the DAPA-HFpEF protocol, for UI work without AI.
-    [HttpGet("sample")]
-    [AllowAnonymous]
-    public async Task<ActionResult<FormDefinition>> Sample(CancellationToken ct)
-    {
-        var path = Path.Combine(env.ContentRootPath, "Samples", "dapa-hfpef.form.json");
-        if (!System.IO.File.Exists(path)) return NotFound();
-        await using var stream = System.IO.File.OpenRead(path);
-        return (await JsonSerializer.DeserializeAsync<FormDefinition>(stream, Json.Options, ct))!;
-    }
-
-    // POST /api/forms  -> create a form from a definition (duplicate, JSON import, the sample)
+    // POST /api/forms  -> create a form from a definition (duplicate, JSON import, build a form)
     [HttpPost]
     [RequestSizeLimit(4 * 1024 * 1024)]
     public async Task<ActionResult<FormDetailDto>> Create(CreateFormRequest req, CancellationToken ct)

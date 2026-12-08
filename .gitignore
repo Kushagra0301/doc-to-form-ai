@@ -490,3 +490,9 @@ HANDOFF.md
 # Third-party agent skills installed locally (flagged by scanners, not part of the app)
 .agents/
 skills-lock.json
+
+# Local Claude Code and agent tooling (instructions, skills, MCP servers, preview config)
+CLAUDE.md
+AGENTS.md
+.claude/
+.mcp.json
