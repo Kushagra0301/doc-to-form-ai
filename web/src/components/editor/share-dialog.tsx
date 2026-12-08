@@ -37,7 +37,7 @@ function detailText(action: string, detail: string) {
 }
 
 // Sharing: who can open the form in the workspace (editors and viewers), and who can fill it in.
-// Only the owner changes these; editors and viewers see them.
+// Only the owner changes these, and only when they press Save; editors and viewers see them.
 export function ShareButton({ formId }: { formId: string }) {
   const [open, setOpen] = useState(false);
   return (
@@ -59,44 +59,87 @@ export function ShareButton({ formId }: { formId: string }) {
             <X className="size-4" />
             <span className="sr-only">Close</span>
           </Dialog.Close>
-          {open && <SharePanel formId={formId} />}
+          {open && <SharePanel formId={formId} onDone={() => setOpen(false)} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
 
-function SharePanel({ formId }: { formId: string }) {
-  const qc = useQueryClient();
-  const key = ["form-access", formId];
-  const access = useQuery({ queryKey: key, queryFn: () => api.getAccess(formId) });
-  const activity = useQuery({ queryKey: ["form-activity", formId], queryFn: () => api.activity(formId) });
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"editor" | "viewer">("editor");
+type Role = "editor" | "viewer";
+type Draft = { fill: FillAccess; shares: { email: string; role: Role }[] };
 
-  const apply = (a: FormAccess) => {
-    qc.setQueryData(key, a);
-    qc.invalidateQueries({ queryKey: ["form-activity", formId] });
-  };
-  const fail = (e: unknown) => toast.error("Couldn't change access", { description: errorText(e) });
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const draftOf = (a: FormAccess): Draft => ({ fill: a.fillAccess, shares: a.shares.map((s) => ({ email: s.email, role: s.role as Role })) });
 
-  const setFill = useMutation({ mutationFn: (f: FillAccess) => api.setFillAccess(formId, f), onSuccess: apply, onError: fail });
-  const share = useMutation({
-    mutationFn: (v: { email: string; role: "editor" | "viewer" }) => api.share(formId, v.email, v.role),
-    onSuccess: (a, v) => {
-      apply(a);
-      setEmail("");
-      toast.success(`Shared with ${v.email.trim().toLowerCase()}`, { description: "They'll see it in their forms after they sign in with that email." });
-    },
-    onError: fail,
-  });
-  const unshare = useMutation({ mutationFn: (e: string) => api.unshare(formId, e), onSuccess: apply, onError: fail });
-
+function SharePanel({ formId, onDone }: { formId: string; onDone: () => void }) {
+  const access = useQuery({ queryKey: ["form-access", formId], queryFn: () => api.getAccess(formId) });
   if (access.isLoading) return <div className="skeleton mt-5 h-40" />;
   if (access.isError || !access.data) return <p className="mt-5 text-[13px] text-danger">{errorText(access.error)}</p>;
-  const a = access.data;
-  const manage = a.canManage;
-  const fill = FILL.find((f) => f.value === a.fillAccess) ?? FILL[0];
+  return <ShareForm formId={formId} saved={access.data} onDone={onDone} />;
+}
+
+// Changes are held here until Save, so trying settings out doesn't fill the activity log
+// or reach people half-done. Close or Cancel drops them.
+function ShareForm({ formId, saved, onDone }: { formId: string; saved: FormAccess; onDone: () => void }) {
+  const qc = useQueryClient();
+  const [draft, setDraft] = useState<Draft>(() => draftOf(saved));
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<Role>("editor");
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const manage = saved.canManage;
+  const fill = FILL.find((f) => f.value === draft.fill) ?? FILL[0];
+
+  // An email typed but not yet in the list is added by Save too.
+  const typed = email.trim().toLowerCase();
+  function check(e: string): string | null {
+    if (!EMAIL.test(e)) return "Enter a full email address, like name@example.com.";
+    if (e === saved.ownerEmail?.toLowerCase()) return "That's the owner. They already have full access.";
+    return null;
+  }
+  function addTyped(d: Draft): Draft | null {
+    if (!typed) return d;
+    const problem = check(typed);
+    if (problem) {
+      setEmailError(problem);
+      return null;
+    }
+    const rest = d.shares.filter((s) => s.email !== typed);
+    return { ...d, shares: [...rest, { email: typed, role }] };
+  }
+
+  const before = new Map(saved.shares.map((s) => [s.email, s.role as Role]));
+  const changes = (d: Draft) => ({
+    fill: d.fill !== saved.fillAccess,
+    removed: saved.shares.filter((s) => !d.shares.some((x) => x.email === s.email)).map((s) => s.email),
+    upserts: d.shares.filter((s) => before.get(s.email) !== s.role),
+  });
+  const c = changes(draft);
+  const dirty = c.fill || c.removed.length > 0 || c.upserts.length > 0 || !!typed;
+
+  const save = useMutation({
+    mutationFn: async (d: Draft) => {
+      const ch = changes(d);
+      let latest = saved;
+      if (ch.fill) latest = await api.setFillAccess(formId, d.fill);
+      for (const e of ch.removed) latest = await api.unshare(formId, e);
+      for (const s of ch.upserts) latest = await api.share(formId, s.email, s.role);
+      return { latest, added: ch.upserts.filter((s) => !before.has(s.email)).map((s) => s.email) };
+    },
+    onSuccess: ({ latest, added }) => {
+      qc.setQueryData(["form-access", formId], latest);
+      qc.invalidateQueries({ queryKey: ["form-activity", formId] });
+      toast.success("Sharing saved", {
+        description: added.length ? `${added.join(", ")} will see it in their forms after signing in with that email.` : undefined,
+      });
+      onDone();
+    },
+    onError: (e) => {
+      // Some changes may have gone through: show what the server has now.
+      qc.invalidateQueries({ queryKey: ["form-access", formId] });
+      toast.error("Couldn't save sharing", { description: errorText(e) });
+    },
+  });
 
   return (
     <div className="mt-5 space-y-6">
@@ -105,9 +148,9 @@ function SharePanel({ formId }: { formId: string }) {
         <NativeSelect
           id="fill-access"
           className="mt-1.5 w-full"
-          value={a.fillAccess}
-          disabled={!manage || setFill.isPending}
-          onChange={(e) => setFill.mutate(e.target.value as FillAccess)}
+          value={draft.fill}
+          disabled={!manage}
+          onChange={(e) => setDraft({ ...draft, fill: e.target.value as FillAccess })}
         >
           {FILL.map((f) => (
             <option key={f.value} value={f.value}>
@@ -126,7 +169,11 @@ function SharePanel({ formId }: { formId: string }) {
             className="mt-2 flex gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              if (email.trim()) share.mutate({ email, role });
+              const next = addTyped(draft);
+              if (next) {
+                setDraft(next);
+                setEmail("");
+              }
             }}
           >
             <label htmlFor="share-email" className="sr-only">
@@ -135,31 +182,41 @@ function SharePanel({ formId }: { formId: string }) {
             <Input
               id="share-email"
               type="email"
-              placeholder="name@example.com"
+              placeholder="Add someone by email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={!!emailError}
+              aria-describedby={emailError ? "share-email-error" : undefined}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setEmailError(null);
+              }}
               className="min-w-0 flex-1"
             />
             <label htmlFor="share-role" className="sr-only">
               Role
             </label>
-            <NativeSelect id="share-role" value={role} onChange={(e) => setRole(e.target.value as "editor" | "viewer")} className="w-28">
+            <NativeSelect id="share-role" value={role} onChange={(e) => setRole(e.target.value as Role)} className="w-28">
               <option value="editor">Editor</option>
               <option value="viewer">Viewer</option>
             </NativeSelect>
-            <Button type="submit" loading={share.isPending} disabled={!email.trim()}>
-              Add
-            </Button>
           </form>
+        )}
+        {emailError && (
+          <p id="share-email-error" className="mt-1.5 text-[12px] text-danger">
+            {emailError}
+          </p>
         )}
         <ul className="mt-3 divide-y divide-rule rounded-[var(--radius-control)] border border-rule">
           <li className="flex items-center gap-3 px-3 py-2 text-[13px]">
-            <span className="min-w-0 flex-1 truncate">{a.ownerEmail ?? "Unknown owner"}</span>
+            <span className="min-w-0 flex-1 truncate">{saved.ownerEmail ?? "Unknown owner"}</span>
             <span className="text-ink-2">Owner</span>
           </li>
-          {a.shares.map((s) => (
+          {draft.shares.map((s) => (
             <li key={s.email} className="flex items-center gap-3 px-3 py-2 text-[13px]">
-              <span className="min-w-0 flex-1 truncate">{s.email}</span>
+              <span className="min-w-0 flex-1 truncate">
+                {s.email}
+                {!before.has(s.email) && <span className="ml-2 text-[12px] text-ink-3">new</span>}
+              </span>
               {manage ? (
                 <>
                   <label htmlFor={`role-${s.email}`} className="sr-only">
@@ -169,7 +226,9 @@ function SharePanel({ formId }: { formId: string }) {
                     id={`role-${s.email}`}
                     value={s.role}
                     className="h-8 w-28 text-[13px]"
-                    onChange={(e) => share.mutate({ email: s.email, role: e.target.value as "editor" | "viewer" })}
+                    onChange={(e) =>
+                      setDraft({ ...draft, shares: draft.shares.map((x) => (x.email === s.email ? { ...x, role: e.target.value as Role } : x)) })
+                    }
                   >
                     <option value="editor">Editor</option>
                     <option value="viewer">Viewer</option>
@@ -178,8 +237,7 @@ function SharePanel({ formId }: { formId: string }) {
                     variant="ghost"
                     size="icon"
                     aria-label={`Remove ${s.email}`}
-                    disabled={unshare.isPending}
-                    onClick={() => unshare.mutate(s.email)}
+                    onClick={() => setDraft({ ...draft, shares: draft.shares.filter((x) => x.email !== s.email) })}
                   >
                     <X />
                   </Button>
@@ -190,9 +248,39 @@ function SharePanel({ formId }: { formId: string }) {
             </li>
           ))}
         </ul>
+        {manage && c.removed.length > 0 && (
+          <p className="mt-2 text-[12px] text-ink-2">Removing {c.removed.join(", ")} when you save.</p>
+        )}
         {!manage && <p className="mt-2 text-[12px] text-ink-2">Only the owner can change who has access.</p>}
       </section>
 
+      <Activity formId={formId} />
+
+      {manage && (
+        <div className="sticky -bottom-5 -mx-5 -mb-5 flex items-center justify-end gap-2 border-t border-rule bg-surface px-5 py-3">
+          <Button variant="ghost" onClick={onDone} disabled={save.isPending}>
+            Cancel
+          </Button>
+          <Button
+            loading={save.isPending}
+            disabled={!dirty}
+            title={dirty ? undefined : "Nothing has changed yet"}
+            onClick={() => {
+              const next = addTyped(draft);
+              if (next) save.mutate(next);
+            }}
+          >
+            Save changes
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Activity({ formId }: { formId: string }) {
+  const activity = useQuery({ queryKey: ["form-activity", formId], queryFn: () => api.activity(formId) });
+  return (
       <section>
         <h3 className="text-[13px] font-medium">Recent activity</h3>
         {activity.data?.length ? (
@@ -211,6 +299,5 @@ function SharePanel({ formId }: { formId: string }) {
           <p className="mt-2 text-[12px] text-ink-3">{activity.isLoading ? "Loading…" : "Nothing recorded yet."}</p>
         )}
       </section>
-    </div>
   );
 }
