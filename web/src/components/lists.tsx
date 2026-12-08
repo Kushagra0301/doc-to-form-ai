@@ -34,6 +34,7 @@ function List<T extends { id: string }>({
   primary,
   href,
   actions,
+  actionsWidth,
   loading,
   error,
   onRetry,
@@ -45,6 +46,8 @@ function List<T extends { id: string }>({
   primary: (row: T) => string;
   href: (row: T) => string;
   actions: (row: T) => React.ReactNode;
+  /** Width class for the actions column: the table has a fixed layout, so it must fit the icons. */
+  actionsWidth: string;
   loading: boolean;
   error: unknown;
   onRetry: () => void;
@@ -98,7 +101,7 @@ function List<T extends { id: string }>({
         <>
           {/* Wide screens: a table */}
           <div className="hidden overflow-hidden rounded-[var(--radius-panel)] border border-rule md:block">
-            <table className="w-full text-[14px]">
+            <table className="w-full table-fixed text-[14px]">
               <thead className="bg-surface-2 text-left text-[12px] text-ink-2">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Name</th>
@@ -107,7 +110,7 @@ function List<T extends { id: string }>({
                       {c.header}
                     </th>
                   ))}
-                  <th className="w-px px-4 py-2.5">
+                  <th className={cn("px-4 py-2.5", actionsWidth)}>
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -115,13 +118,13 @@ function List<T extends { id: string }>({
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.id} className="border-t border-rule transition-colors hover:bg-surface-2/60">
-                    <td className="max-w-0 px-4 py-3">
-                      <Link href={href(r)} className="block truncate font-medium hover:underline">
+                    <td className="px-4 py-3">
+                      <Link href={href(r)} title={primary(r)} className="block truncate font-medium hover:underline">
                         {primary(r)}
                       </Link>
                     </td>
                     {cols.map((c) => (
-                      <td key={c.key} className={cn("px-4 py-3 text-ink-2", c.className)}>
+                      <td key={c.key} className={cn("truncate px-4 py-3 text-ink-2", c.className)}>
                         {c.cell(r)}
                       </td>
                     ))}
@@ -255,12 +258,13 @@ export function DocumentList() {
           primary={(d) => d.fileName}
           href={(d) => `/documents/${d.id}`}
           cols={[
-            { key: "status", header: "Status", cell: (d) => <Badge tone={docTone[d.status]}>{docLabel[d.status]}</Badge> },
-            { key: "type", header: "Type", cell: (d) => (d.contentType.includes("pdf") ? "PDF" : "Word"), className: "w-24" },
-            { key: "size", header: "Size", cell: (d) => <span className="tabular">{formatBytes(d.sizeBytes)}</span>, className: "w-24" },
-            { key: "blocks", header: "Blocks", cell: (d) => <span className="tabular">{d.blockCount}</span>, className: "w-24" },
-            { key: "date", header: "Uploaded", cell: (d) => formatDate(d.uploadedAt), className: "w-36" },
+            { key: "status", header: "Status", cell: (d) => <Badge tone={docTone[d.status]}>{docLabel[d.status]}</Badge>, className: "w-32" },
+            { key: "type", header: "Type", cell: (d) => (d.contentType.includes("pdf") ? "PDF" : "Word"), className: "w-20" },
+            { key: "size", header: "Size", cell: (d) => <span className="tabular">{formatBytes(d.sizeBytes)}</span>, className: "w-24 hidden xl:table-cell" },
+            { key: "blocks", header: "Blocks", cell: (d) => <span className="tabular">{d.blockCount}</span>, className: "w-20 hidden xl:table-cell" },
+            { key: "date", header: "Uploaded", cell: (d) => formatDate(d.uploadedAt), className: "w-32" },
           ]}
+          actionsWidth="w-28"
           actions={(d) => (
             <>
               {d.latestFormId && (
@@ -399,11 +403,12 @@ export function FormList() {
           href={(f) => (f.status === "Draft" ? `/forms/${f.id}/edit` : `/forms/${f.id}`)}
           cols={[
             { key: "status", header: "Status", cell: (f) => <Badge tone={formTone[f.status]}>{f.status}</Badge>, className: "w-28" },
-            { key: "source", header: "Source", cell: (f) => <span className="line-clamp-1 [overflow-wrap:anywhere]">{f.documentName ?? "None"}</span> },
-            { key: "version", header: "Version", cell: (f) => <span className="tabular">v{f.version}</span>, className: "w-20" },
-            { key: "fields", header: "Fields", cell: (f) => <span className="tabular">{f.fieldCount}</span>, className: "w-20" },
-            { key: "updated", header: "Updated", cell: (f) => timeAgo(f.updatedAt), className: "w-32" },
+            { key: "source", header: "Source", cell: (f) => <span title={f.documentName ?? undefined}>{f.documentName ?? "None"}</span>, className: "hidden w-44 xl:table-cell" },
+            { key: "version", header: "Version", cell: (f) => <span className="tabular">v{f.version}</span>, className: "hidden w-20 2xl:table-cell" },
+            { key: "fields", header: "Fields", cell: (f) => <span className="tabular">{f.fieldCount}</span>, className: "w-16" },
+            { key: "updated", header: "Updated", cell: (f) => timeAgo(f.updatedAt), className: "w-28" },
           ]}
+          actionsWidth="w-52"
           actions={(f) => (
             <>
               <IconAction label="Preview and fill" href={`/forms/${f.id}`}>
