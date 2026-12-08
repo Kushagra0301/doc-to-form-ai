@@ -491,3 +491,7 @@ After Step 37's failed deploy, the API now checks `Auth:SigningKey` before it st
 ## Step 39: A privacy page, for publishing Google sign-in (8 Dec 2026)
 
 Kushagra created his own Google OAuth client so Google's screen names Doc-to-Form instead of Neon. Google kept "Publish app" greyed out: an app open to every Google account needs a privacy policy link, and the app had none. `/privacy` now says what is stored (account, documents, forms, answers, the activity log), who can see it, who handles it (Neon and Render in Singapore, Vercel, OpenAI when a document is analysed, Google for its sign-in), that the only cookie is the session one, and how to remove data. It is open without sign-in (`proxy.ts`), linked from the landing page footer and under the sign-in form. It names no personal email; account removal goes through the GitHub repository's issues.
+
+## Step 40: Clearer wording in the share dialog (8 Dec 2026)
+
+Testing sharing, Kushagra read "People with access" under "Anyone with the link" as a contradiction: if anyone can fill it in, why add emails? They are two different things. The first setting is about respondents, the second is about teammates who edit the form or read its answers. The second heading now says "Who can edit it or see answers", with a line saying it is separate from who fills it in. The activity list also showed the stored setting names ("set who can fill it in to SignedIn"); it now uses the menu's words ("anyone signed in"). Checked: typecheck and lint pass.

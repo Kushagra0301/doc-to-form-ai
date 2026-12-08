@@ -29,6 +29,13 @@ const ACTIONS: Record<string, string> = {
   "form.fill_access": "set who can fill it in to",
 };
 
+// The log stores the setting's name ("SignedIn"); show the words from the menu instead.
+function detailText(action: string, detail: string) {
+  if (action !== "form.fill_access") return detail;
+  const label = FILL.find((f) => f.value === detail)?.label ?? detail;
+  return `"${label.charAt(0).toLowerCase()}${label.slice(1)}"`;
+}
+
 // Sharing: who can open the form in the workspace (editors and viewers), and who can fill it in.
 // Only the owner changes these; editors and viewers see them.
 export function ShareButton({ formId }: { formId: string }) {
@@ -112,7 +119,8 @@ function SharePanel({ formId }: { formId: string }) {
       </section>
 
       <section>
-        <h3 className="text-[13px] font-medium">People with access</h3>
+        <h3 className="text-[13px] font-medium">Who can edit it or see answers</h3>
+        <p className="mt-0.5 text-[12px] text-ink-2">Your teammates. This is separate from who fills it in.</p>
         {manage && (
           <form
             className="mt-2 flex gap-2"
@@ -194,7 +202,7 @@ function SharePanel({ formId }: { formId: string }) {
                 <span className="tabular shrink-0 text-ink-3">{timeAgo(e.at)}</span>
                 <span className="min-w-0">
                   <span className="text-ink">{e.actor}</span> {ACTIONS[e.action] ?? e.action.replace(/[._]/g, " ")}
-                  {e.detail && e.action !== "form.created" ? ` ${e.detail}` : ""}
+                  {e.detail && e.action !== "form.created" ? ` ${detailText(e.action, e.detail)}` : ""}
                 </span>
               </li>
             ))}
