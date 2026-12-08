@@ -53,6 +53,9 @@ builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = Docume
 // locks an endpoint, it never opens one.
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.Section));
 var auth = builder.Configuration.GetSection(AuthOptions.Section).Get<AuthOptions>() ?? new AuthOptions();
+// Check the key now, so a missing or short Auth__SigningKey stops the API at startup with a clear
+// message, instead of failing every request (and every health check) after a deploy.
+if (!Microsoft.EntityFrameworkCore.EF.IsDesignTime) _ = auth.Key(); // "dotnet ef" runs this file too, without the key
 builder.Services.AddAuthentication("Bearer").AddJwtBearer("Bearer", o =>
 {
     o.MapInboundClaims = false; // keep "sub", "email" and "name" as they are

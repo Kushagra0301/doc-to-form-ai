@@ -483,3 +483,7 @@ Kushagra set `Auth__SigningKey` and `Auth__ExistingDataOwner` on Render and `API
 - Signed out on live: `/api/me`, `/api/forms` and `/api/documents` answer 401, also with a made-up token; `/health` and the sample answer 200; `/dashboard` and `/forms` redirect to `/auth/sign-in?next=...`.
 - Signed in (Kushagra's Gmail account, the existing-data owner): the web app's token was accepted, so the two secrets match. `/api/me` named the account, and all 15 forms and 17 documents came back with the role owner. A signed file link opened the original Word file.
 - The published DAPA-HFpEF form opens without signing in, as role "filler", without its document id and with fill access Anyone. Its fill page loads. A file request without a signed link answers 404.
+
+## Step 38: A bad signing key stops the API at startup (8 Dec 2026)
+
+After Step 37's failed deploy, the API now checks `Auth:SigningKey` before it starts serving. A missing or short key ends startup with "Auth:SigningKey must be set and at least 32 characters long", so Render marks the deploy failed within seconds and shows that line, instead of failing every request for 15 minutes of health checks. `dotnet ef` runs `Program.cs` too, without the key, so the check is skipped at design time (`EF.IsDesignTime`). Checked: a container started with a short key exits with that message; `dotnet ef migrations has-pending-model-changes` still works without a key; 143 tests pass; the local API starts.
