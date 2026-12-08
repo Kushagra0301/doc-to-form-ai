@@ -5,6 +5,7 @@ import { GoToMenu } from "@/components/go-to-menu";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertDialog } from "radix-ui";
 import { toast } from "sonner";
 import { ArrowLeft, Check, CircleAlert, Copy, CopyPlus, Download, ExternalLink, Eye, FileQuestion, FileText, ListChecks, Loader2, MoreHorizontal, Redo2, Send, Undo2 } from "lucide-react";
 import { downloadFormJson, duplicateForm } from "@/lib/form-json";
@@ -15,7 +16,8 @@ import { ShareButton } from "@/components/editor/share-dialog";
 import { useHydrated } from "@/lib/use-hydrated";
 import { selectionFromPath, useEditor } from "@/lib/editor-store";
 import { useReview } from "@/lib/review";
-import type { FormDefinition, FormSection, ValidationIssue } from "@/lib/form-schema";
+import { isPrefilled } from "@/lib/prefill";
+import type { FormDefinition, FormField, FormSection, ValidationIssue } from "@/lib/form-schema";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge, EmptyState, Skeleton, Tooltip } from "@/components/ui/misc";
@@ -122,6 +124,9 @@ function Editor({
   const reviewOn = useReview((r) => r.enabled);
   const checked = useReview((r) => r.checked);
   const unchecked = reviewOn ? def.sections.filter((s) => !checked.includes(s.id)) : [];
+  // Questions that start with an answer already in them. Everyone who opens the published form sees it.
+  const prefilled = prefilledFields(def);
+  const [confirmPrefill, setConfirmPrefill] = useState(false);
   const [regen, setRegen] = useState<FormSection | null>(null);
   const [tab, setTab] = useState<"document" | "form">("form");
   const [flash, setFlash] = useState<string | null>(null);
@@ -316,9 +321,15 @@ function Editor({
     router.push(`/forms/${formId}`);
   }
 
-  // From the "not checked" dialog: no button to show the tick, so go straight on.
+  // From a dialog: no button to show the tick, so go straight on.
   async function publish() {
     if (await publishNow()) publishDone();
+  }
+
+  function clearPrefilled() {
+    update((d) => {
+      for (const sec of d.sections) for (const f of sec.fields) if (isPrefilled(f)) f.defaultValue = null;
+    });
   }
 
   const publishBlocked = issues.length
@@ -345,7 +356,17 @@ function Editor({
           </>
         }
         confirmLabel="Publish anyway"
-        onConfirm={publish}
+        onConfirm={() => (prefilled.length > 0 ? setConfirmPrefill(true) : void publish())}
+      />
+      <PrefillDialog
+        open={confirmPrefill}
+        onOpenChange={setConfirmPrefill}
+        fields={prefilled}
+        onClearAndPublish={() => {
+          clearPrefilled();
+          void publish();
+        }}
+        onPublish={() => void publish()}
       />
       {/* Top bar */}
       <div className="sticky top-0 z-20 border-b border-rule bg-surface">
@@ -447,6 +468,10 @@ function Editor({
                 onAction={async () => {
                   if (unchecked.length > 0 && status !== "Published") {
                     setConfirmPublish(true);
+                    return "cancel";
+                  }
+                  if (prefilled.length > 0) {
+                    setConfirmPrefill(true);
                     return "cancel";
                   }
                   return publishNow();
@@ -658,5 +683,67 @@ function EditorSkeleton() {
         </div>
       </div>
     </div>
+  );
+}
+
+function prefilledFields(def: FormDefinition) {
+  return def.sections.flatMap((s) => s.fields.filter(isPrefilled));
+}
+
+// Before publishing a form whose questions start with answers in them. A form made from a filled-in
+// copy of a document can carry one person's answers (names, dates, ticked boxes), and everyone who
+// opens the link would see them.
+function PrefillDialog({
+  open,
+  onOpenChange,
+  fields,
+  onClearAndPublish,
+  onPublish,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  fields: FormField[];
+  onClearAndPublish: () => void;
+  onPublish: () => void;
+}) {
+  const n = fields.length;
+  return (
+    <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/40 data-[state=open]:animate-[fade-in_150ms_ease-out]" />
+        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[85vh] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[var(--radius-panel)] border border-rule bg-surface p-5 shadow-[var(--shadow-float)] data-[state=open]:animate-[fade-in_150ms_ease-out]">
+          <AlertDialog.Title className="text-[16px] font-semibold">
+            {n} question{n === 1 ? " starts" : "s start"} already answered
+          </AlertDialog.Title>
+          <AlertDialog.Description className="mt-1.5 text-[14px] text-ink-2">
+            Everyone who opens the form will see these answers filled in. Keep them only if they are the same for everyone, like a protocol
+            number. If the document was someone&apos;s filled-in copy, they are that person&apos;s answers.
+          </AlertDialog.Description>
+          <ul className="mt-3 max-h-48 divide-y divide-rule overflow-y-auto rounded-[var(--radius-control)] border border-rule text-[13px]">
+            {fields.map((f) => (
+              <li key={f.id} className="flex gap-3 px-3 py-2">
+                <span className="min-w-0 flex-1 truncate">{f.label || "Untitled question"}</span>
+                <span className="max-w-[45%] truncate text-ink-2" title={f.defaultValue ?? undefined}>
+                  {f.defaultValue}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <AlertDialog.Cancel asChild>
+              <Button variant="ghost">Cancel</Button>
+            </AlertDialog.Cancel>
+            <AlertDialog.Action asChild>
+              <Button variant="secondary" onClick={onPublish}>
+                Publish with them
+              </Button>
+            </AlertDialog.Action>
+            <AlertDialog.Action asChild>
+              <Button onClick={onClearAndPublish}>Clear them and publish</Button>
+            </AlertDialog.Action>
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
   );
 }

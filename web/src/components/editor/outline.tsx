@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isPrefilled } from "@/lib/prefill";
 import {
   DndContext,
   KeyboardSensor,
@@ -427,6 +428,14 @@ function FieldRow({
                 *<span className="sr-only">Required</span>
               </span>
             )
+          )}
+          {isPrefilled(f) && (
+            <span
+              className="shrink-0 rounded-full bg-warning-tint px-2 py-0.5 text-[11px] text-warning"
+              title={`Starts filled in with "${f.defaultValue}" for everyone who opens the form`}
+            >
+              Prefilled
+            </span>
           )}
           {issues.length > 0 && <CircleAlert className="size-4 shrink-0 text-danger" aria-label="Has a problem" />}
         </button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isPrefilled } from "@/lib/prefill";
 import { ArrowUp, ChevronDown, FileSearch, Plus, Trash2, X } from "lucide-react";
 import { CONTROL_GROUPS, CONTROLS } from "@/lib/controls";
 import { FIELD_TYPES, COLUMN_TYPES, type ColumnType, type FieldType, type FormField, type ValidationIssue } from "@/lib/form-schema";
@@ -108,6 +109,17 @@ export function FieldEditor({
             <li key={i.path + i.message}>{i.message}</li>
           ))}
         </ul>
+      )}
+      {isPrefilled(f) && (
+        <div className="flex items-start gap-3 rounded-[var(--radius-control)] bg-warning-tint px-3 py-2 text-[13px]">
+          <p className="min-w-0 flex-1 text-ink">
+            Starts filled in with <span className="font-medium [overflow-wrap:anywhere]">&ldquo;{f.defaultValue}&rdquo;</span> for everyone who
+            opens the form. Keep it only if it is the same for everyone.
+          </p>
+          <Button size="sm" variant="secondary" onClick={() => edit((x) => void (x.defaultValue = null))}>
+            Clear
+          </Button>
+        </div>
       )}
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
@@ -322,7 +334,11 @@ export function FieldEditor({
       {hasMore && more && (
         <div className="space-y-4 border-t border-rule pt-4">
           {!info.isStatic && !info.hasColumns && f.type !== "signature" && (
-            <Row label="Default answer" htmlFor={id("def")} hint={info.hasOptions ? "Use the choice's value. Separate several with commas." : undefined}>
+            <Row
+              label="Default answer"
+              htmlFor={id("def")}
+              hint={`Everyone who opens the form sees it filled in, so use it only for values that are the same for everyone.${info.hasOptions ? " Use the choice's value; separate several with commas." : ""}`}
+            >
               <Input id={id("def")} value={f.defaultValue ?? ""} onChange={(e) => edit((x) => void (x.defaultValue = e.target.value || null))} />
             </Row>
           )}

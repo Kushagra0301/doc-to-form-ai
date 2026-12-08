@@ -54,8 +54,8 @@ CHOOSING CONTROLS
   cell can't hold a signature: for each role a name text field, a signature field and a date field.
 - Signature, sign-off, investigator approval -> signature (add a date field next to it when a date is implied)
 - Instructions or notes the user must read -> static_text with the text in "content"
-- Checkbox markers like [X] YES / [ ] NO or ☒/☐ in the document mean a choice: use radio with Yes/No options
-  and put the marked value in defaultValue.
+- Checkbox markers like [X] YES / [ ] NO or ☒/☐ in the document mean a choice: use radio with Yes/No options.
+  Which box is ticked is one person's answer, so it never goes in defaultValue.
 
 CALCULATED FIELDS (check this for every number field and number column before you answer)
 A number that can be worked out from other answers gets a "formula" instead of being typed in.
@@ -82,8 +82,12 @@ FIELD DETAILS
 - ids: short snake_case, unique across the whole form (e.g. "protocol_id", "inclusion_criteria").
 - Option values: snake_case; labels: human readable.
 - label: what the user sees, in plain words. description: help text only when it adds something.
-- When the document states a value (e.g. Protocol ID DAPA-HFpEF-2026-03), put it in defaultValue so the
-  user can confirm it instead of retyping.
+- defaultValue is shown, already filled in, to everyone who opens the published form. Use it only for a value
+  that is the same for every person filling it in and that the document states as fixed: a protocol or form
+  number, the sponsor, the study title, a version. Leave it null for anything one person would answer: names,
+  initials, dates (of birth, visits, signing), ages, contact details, IDs of a participant or employee,
+  measurements, amounts, free-text answers and ticked choices. The document may be a copy someone already
+  filled in; its answers are theirs, not defaults. When unsure, use null.
 - required: true for identifying information, criteria checklists, signatures and anything the document marks
   as mandatory ("must", "required", "all must be met"); false otherwise.
 - validation: set min/max from stated ranges (e.g. "aged 40 to 85" -> min 40, max 85), maxLength for codes,
