@@ -1,18 +1,24 @@
 using System.Text.Json;
 using DocToForm.Api.Ai;
+using DocToForm.Api.Auth;
 using DocToForm.Api.Contracts;
 using DocToForm.Api.Data;
 using DocToForm.Api.Domain;
 using DocToForm.Api.Extraction;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace DocToForm.Api.Controllers;
 
+// Documents belong to the person who uploaded them. People a form is shared with may look at the
+// form's source document, but only the owner can list, analyse or delete documents.
 [ApiController]
 [Route("api/documents")]
 public sealed class DocumentsController(
     AppDbContext db,
+    Access access,
+    FileLinks fileLinks,
     ExtractionService extraction,
     IFormGenerator generator,
     ILogger<DocumentsController> log) : ControllerBase
@@ -66,25 +72,29 @@ public sealed class DocumentsController(
             Content = bytes,
             ExtractedJson = JsonSerializer.Serialize(result.Blocks, Json.Options),
             PageCount = result.PageCount,
-            UploadedAt = DateTime.UtcNow
+            UploadedAt = DateTime.UtcNow,
+            OwnerId = access.User.Id,
+            OwnerEmail = access.User.Email
         };
         db.Documents.Add(doc);
+        access.Log("document.uploaded", doc.Id, null, doc.FileName);
         await db.SaveChangesAsync(ct);
 
         log.LogInformation("Uploaded {File} ({Bytes} bytes, {Blocks} blocks)", doc.FileName, doc.SizeBytes, result.Blocks.Count);
-        return CreatedAtAction(nameof(Get), new { id = doc.Id }, ToDetail(doc, result.Blocks, null));
+        return CreatedAtAction(nameof(Get), new { id = doc.Id }, ToDetail(doc, result.Blocks, null, isOwner: true));
     }
 
     // GET /api/documents
     [HttpGet]
     public async Task<List<DocumentSummaryDto>> List(CancellationToken ct)
     {
-        var rows = await db.Documents.AsNoTracking()
+        var me = access.User;
+        var rows = await access.OwnedDocuments().AsNoTracking()
             .OrderByDescending(d => d.UploadedAt)
             .Select(d => new
             {
                 d.Id, d.FileName, d.ContentType, d.SizeBytes, d.PageCount, d.Status, d.Error, d.UploadedAt, d.ExtractedJson,
-                LatestFormId = d.Forms.OrderByDescending(f => f.UpdatedAt).Select(f => (Guid?)f.Id).FirstOrDefault()
+                LatestFormId = d.Forms.Where(f => f.OwnerId == me.Id || f.Shares.Any(s => s.Email == me.Email)).OrderByDescending(f => f.UpdatedAt).Select(f => (Guid?)f.Id).FirstOrDefault()
             })
             .ToListAsync(ct);
 
@@ -97,17 +107,33 @@ public sealed class DocumentsController(
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<DocumentDetailDto>> Get(Guid id, CancellationToken ct)
     {
-        var doc = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, ct);
-        if (doc is null) return NotFound();
+        if (!await access.CanSeeDocumentAsync(id, ct)) return NotFound();
+        var doc = await db.Documents.AsNoTracking().FirstAsync(d => d.Id == id, ct);
         var latest = await LatestFormId(id, ct);
-        return ToDetail(doc, ReadBlocks(doc.ExtractedJson), latest);
+        return ToDetail(doc, ReadBlocks(doc.ExtractedJson), latest, doc.OwnerId == access.User.Id);
+    }
+
+    // GET /api/documents/{id}/file-link?download=true  -> a signed link to the file, good for 10 minutes.
+    // The preview <iframe> and the "Open file" link can't send the sign-in header, so they use this.
+    [HttpGet("{id:guid}/file-link")]
+    public async Task<ActionResult<FileLinkDto>> FileLink(Guid id, [FromQuery] bool download, CancellationToken ct)
+    {
+        if (!await access.CanSeeDocumentAsync(id, ct)) return NotFound();
+        return new FileLinkDto(fileLinks.Create(id, download));
     }
 
     // GET /api/documents/{id}/file  -> the original file, shown inline for the preview.
     // ?download=true sends it as an attachment instead.
+    // Works with a signed link from file-link, or with a sign-in header from someone who can see the document.
     [HttpGet("{id:guid}/file")]
-    public async Task<IActionResult> GetFile(Guid id, [FromQuery] bool download, CancellationToken ct)
+    [AllowAnonymous]
+    public async Task<IActionResult> GetFile(Guid id, [FromQuery] bool download, [FromQuery] long expires, [FromQuery] string? sig, CancellationToken ct)
     {
+        var allowed = sig is not null
+            ? fileLinks.IsValid(id, download, expires, sig)
+            : await access.CanSeeDocumentAsync(id, ct);
+        if (!allowed) return NotFound();
+
         var doc = await db.Documents.AsNoTracking()
             .Where(d => d.Id == id)
             .Select(d => new { d.Content, d.ContentType, d.FileName })
@@ -125,7 +151,7 @@ public sealed class DocumentsController(
     [HttpPost("{id:guid}/analyze")]
     public async Task<ActionResult<FormDetailDto>> Analyze(Guid id, CancellationToken ct)
     {
-        var doc = await db.Documents.FirstOrDefaultAsync(d => d.Id == id, ct);
+        var doc = await access.OwnedDocuments().FirstOrDefaultAsync(d => d.Id == id, ct);
         if (doc is null) return NotFound();
         if (doc.Status == DocumentStatus.Analyzing)
             return Problem(statusCode: 409, title: "Already analysing", detail: "This document is being analysed. Try again in a moment.");
@@ -148,13 +174,16 @@ public sealed class DocumentsController(
                 SchemaJson = JsonSerializer.Serialize(definition, Json.Options),
                 AiModel = generator.Model,
                 CreatedAt = now,
-                UpdatedAt = now
+                UpdatedAt = now,
+                OwnerId = doc.OwnerId,
+                OwnerEmail = doc.OwnerEmail
             };
             db.Forms.Add(form);
             doc.Status = DocumentStatus.Analyzed;
+            access.Log("document.analysed", doc.Id, form.Id, $"{generator.Model}: {definition.Title}");
             await db.SaveChangesAsync(ct);
 
-            return FormsController.ToDetail(form, doc.FileName, definition);
+            return FormsController.ToDetail(form, doc.FileName, definition, FormRole.Owner);
         }
         catch (Exception ex) when (ex is AiException or HttpRequestException or TaskCanceledException or JsonException)
         {
@@ -170,17 +199,21 @@ public sealed class DocumentsController(
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        var deleted = await db.Documents.Where(d => d.Id == id).ExecuteDeleteAsync(ct);
-        return deleted == 0 ? NotFound() : NoContent();
+        var name = await access.OwnedDocuments().Where(d => d.Id == id).Select(d => d.FileName).FirstOrDefaultAsync(ct);
+        if (name is null) return NotFound();
+        await db.Documents.Where(d => d.Id == id).ExecuteDeleteAsync(ct);
+        access.Log("document.deleted", null, null, name);
+        await db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     internal static List<DocumentBlock> ReadBlocks(string json) =>
         JsonSerializer.Deserialize<List<DocumentBlock>>(json, Json.Options) ?? [];
 
     private Task<Guid?> LatestFormId(Guid documentId, CancellationToken ct) =>
-        db.Forms.Where(f => f.DocumentId == documentId)
+        access.VisibleForms().Where(f => f.DocumentId == documentId)
             .OrderByDescending(f => f.UpdatedAt).Select(f => (Guid?)f.Id).FirstOrDefaultAsync(ct);
 
-    private static DocumentDetailDto ToDetail(DocumentEntity d, List<DocumentBlock> blocks, Guid? latestFormId) =>
-        new(d.Id, d.FileName, d.ContentType, d.SizeBytes, d.PageCount, d.Status.ToString(), d.Error, d.UploadedAt, blocks, latestFormId);
+    private static DocumentDetailDto ToDetail(DocumentEntity d, List<DocumentBlock> blocks, Guid? latestFormId, bool isOwner) =>
+        new(d.Id, d.FileName, d.ContentType, d.SizeBytes, d.PageCount, d.Status.ToString(), d.Error, d.UploadedAt, blocks, latestFormId, isOwner);
 }

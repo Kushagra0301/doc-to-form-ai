@@ -5,6 +5,7 @@ import { Tooltip } from "radix-ui";
 import { Toaster } from "sonner";
 import { useState } from "react";
 import { useTheme } from "@/lib/theme";
+import { ApiError } from "@/lib/api";
 
 // App-wide providers: TanStack Query (server data), tooltips, and toasts.
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -13,7 +14,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { staleTime: 10_000, retry: 1, refetchOnWindowFocus: false },
+          queries: {
+            staleTime: 10_000,
+            // Asking again won't change "sign in first", "not shared with you" or "not found".
+            retry: (count, e) => count < 1 && !(e instanceof ApiError && e.status >= 400 && e.status < 500),
+            refetchOnWindowFocus: false,
+          },
         },
       }),
   );

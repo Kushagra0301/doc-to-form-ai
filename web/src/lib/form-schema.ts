@@ -137,7 +137,14 @@ export interface DocumentSummary {
 
 export interface DocumentDetail extends Omit<DocumentSummary, "blockCount"> {
   blocks: DocumentBlock[];
+  /** False when the document is visible only through a form shared with you. */
+  isOwner: boolean;
 }
+
+/** What you may do with a form. "filler" means you may only fill it in. */
+export type FormRole = "owner" | "editor" | "viewer" | "filler";
+/** Who may fill in a published form: anyone with the link, anyone signed in, or only people it is shared with. */
+export type FillAccess = "Anyone" | "SignedIn" | "Shared";
 
 export interface FormSummary {
   id: string;
@@ -150,6 +157,8 @@ export interface FormSummary {
   fieldCount: number;
   updatedAt: string;
   publishedAt?: string | null;
+  role: FormRole;
+  ownerEmail?: string | null;
 }
 
 export interface FormDetail {
@@ -165,6 +174,31 @@ export interface FormDetail {
   publishedAt?: string | null;
   definition: FormDefinition;
   issues: ValidationIssue[];
+  role: FormRole;
+  ownerEmail?: string | null;
+  fillAccess: FillAccess;
+}
+
+export interface FormShare {
+  email: string;
+  role: "editor" | "viewer";
+  createdAt: string;
+}
+
+export interface FormAccess {
+  ownerEmail?: string | null;
+  fillAccess: FillAccess;
+  shares: FormShare[];
+  /** Only the owner changes who has access. */
+  canManage: boolean;
+  role: FormRole;
+}
+
+export interface AuditEvent {
+  at: string;
+  actor: string;
+  action: string;
+  detail?: string | null;
 }
 
 export type SubmissionData = Record<string, unknown>;

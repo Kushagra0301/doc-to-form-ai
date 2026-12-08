@@ -10,7 +10,8 @@ import { ArrowLeft, Check, CircleAlert, Copy, CopyPlus, Download, ExternalLink, 
 import { downloadFormJson, duplicateForm } from "@/lib/form-json";
 import { ActionButton, useCopied, WhyDisabled } from "@/components/ui/action";
 import { api, ApiError } from "@/lib/api";
-import { errorText, keys, useForm } from "@/lib/queries";
+import { errorText, keys, useFileLink, useForm } from "@/lib/queries";
+import { ShareButton } from "@/components/editor/share-dialog";
 import { useHydrated } from "@/lib/use-hydrated";
 import { selectionFromPath, useEditor } from "@/lib/editor-store";
 import { useReview } from "@/lib/review";
@@ -68,6 +69,22 @@ export function FormEditor({ params }: { params: Promise<{ id: string }> }) {
         {errorText(form.error)}
       </EmptyState>
     );
+  // Viewers may look but not change anything, so they get the form as people see it, not the editor.
+  if (form.data.role === "viewer" || form.data.role === "filler")
+    return (
+      <EmptyState
+        icon={Eye}
+        title="You can view this form but not edit it"
+        className="py-24"
+        action={
+          <Button asChild variant="secondary">
+            <Link href={`/forms/${id}`}>Open the form</Link>
+          </Button>
+        }
+      >
+        {form.data.ownerEmail ? `Ask ${form.data.ownerEmail} to make you an editor.` : "Ask the form's owner to make you an editor."}
+      </EmptyState>
+    );
 
   return <Editor formId={id} status={form.data.status} version={form.data.version} documentId={form.data.documentId ?? null} initialIssues={form.data.issues} />;
 }
@@ -113,6 +130,7 @@ function Editor({
     queryFn: () => api.getDocument(documentId!),
     enabled: !!documentId,
   });
+  const fileLink = useFileLink(documentId ?? undefined);
 
   // ---- saving ----
   // Drafts save themselves a second after the last change. A published form is never changed
@@ -412,6 +430,7 @@ function Editor({
                 Preview
               </a>
             </Button>
+            <ShareButton formId={formId} />
             <MoreMenu onPreview={openPreview} onDuplicate={duplicate} onDownload={() => downloadFormJson(useEditor.getState().definition!)} />
             <WhyDisabled reason={publishBlocked}>
               <ActionButton
@@ -462,7 +481,7 @@ function Editor({
                 <>
                   <span className="truncate text-ink-2">{doc.data.fileName}</span>
                   <a
-                    href={api.documentFileUrl(doc.data.id)}
+                    href={fileLink.data}
                     target="_blank"
                     rel="noopener"
                     className="ml-auto flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-ink-2 hover:bg-ink/5 hover:text-ink"

@@ -7,7 +7,10 @@ import { Dialog } from "radix-ui";
 import { motion, useReducedMotion } from "framer-motion";
 import { ThemeToggle } from "@/components/motion/theme-toggle";
 import { openCommandMenu } from "@/components/command-menu";
-import { Menu, Plus, Search, X } from "lucide-react";
+import { LogIn, LogOut, Menu, Plus, Search, X } from "lucide-react";
+import { authClient } from "@/lib/auth/client";
+import { forgetToken } from "@/lib/api";
+import { Menu as DropMenu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { HOME, NAV, UPLOAD } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { useForms as useFormsQuery } from "@/lib/queries";
@@ -150,8 +153,9 @@ function Sidebar() {
         ))}
       </nav>
 
-      <div className="mt-auto pt-8">
+      <div className="mt-auto space-y-1 pt-8">
         <ThemeRow />
+        <AccountRow />
       </div>
     </div>
   );
@@ -209,5 +213,55 @@ function ThemeRow() {
       <ThemeToggle />
       <span>{theme === "dark" ? "Dark theme" : "Light theme"}</span>
     </div>
+  );
+}
+
+// Who is signed in, and the way out.
+function AccountRow() {
+  const { data, isPending } = authClient.useSession();
+  const hydrated = useHydrated();
+  const pathname = usePathname();
+  const user = data?.user;
+
+  if (!hydrated || isPending) return <div className="skeleton h-11" />;
+  if (!user)
+    return (
+      <Link
+        href={`/auth/sign-in?next=${encodeURIComponent(pathname)}`}
+        className="flex h-11 items-center gap-2 rounded-[var(--radius-control)] px-2 text-[14px] hover:bg-surface-2"
+      >
+        <LogIn className="size-[18px]" />
+        Sign in
+      </Link>
+    );
+
+  const signOut = async () => {
+    forgetToken();
+    await authClient.signOut().catch(() => {});
+    // A full page load on purpose: it drops every cached query and token from the old session.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/");
+  };
+
+  return (
+    <DropMenu>
+      <MenuTrigger className="flex h-11 w-full items-center gap-2.5 rounded-[var(--radius-control)] px-1 text-left hover:bg-surface-2">
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-2 text-[13px] font-medium uppercase">
+          {(user.name || user.email).slice(0, 1)}
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] font-medium">{user.name || user.email}</span>
+          <span className="block truncate text-[12px] text-ink-2">{user.email}</span>
+        </span>
+      </MenuTrigger>
+      <MenuContent align="start" side="top" className="w-56">
+        <MenuLabel className="truncate">{user.email}</MenuLabel>
+        <MenuSeparator />
+        <MenuItem onSelect={signOut}>
+          <LogOut />
+          Sign out
+        </MenuItem>
+      </MenuContent>
+    </DropMenu>
   );
 }

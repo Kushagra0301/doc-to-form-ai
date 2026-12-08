@@ -1,9 +1,14 @@
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using DocToForm.Api.Ai;
+using DocToForm.Api.Auth;
 using DocToForm.Api.Controllers;
 using DocToForm.Api.Data;
 using DocToForm.Api.Extraction;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -43,6 +48,40 @@ builder.Services.AddHttpClient<IFormGenerator, OpenAiFormGenerator>((sp, http) =
 // Uploads up to 20 MB
 builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = DocumentsController.MaxFileBytes + 1024 * 1024);
 
+// ---------- Sign-in (see Auth/AuthOptions.cs) ----------
+// Every endpoint needs a signed-in user unless it says [AllowAnonymous]: forgetting the attribute
+// locks an endpoint, it never opens one.
+builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.Section));
+var auth = builder.Configuration.GetSection(AuthOptions.Section).Get<AuthOptions>() ?? new AuthOptions();
+builder.Services.AddAuthentication("Bearer").AddJwtBearer("Bearer", o =>
+{
+    o.MapInboundClaims = false; // keep "sub", "email" and "name" as they are
+    o.TokenValidationParameters = auth.ValidationParameters();
+});
+builder.Services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<CurrentUser>();
+builder.Services.AddScoped<Access>();
+builder.Services.AddSingleton<FileLinks>();
+
+// Filling in a public form needs no sign-in, so submissions are limited per address.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("submissions", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+});
+
+// Render sits behind a proxy: take the caller's address from X-Forwarded-For.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+
 // CORS: only the frontend origins listed in config may call the API from a browser.
 var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:3000"];
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
@@ -54,16 +93,21 @@ var app = builder.Build();
 
 // ---------- Pipeline ----------
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();   // unhandled errors -> ProblemDetails JSON, no stack traces
 app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
-    app.MapOpenApi();        // /openapi/v1.json
+    app.MapOpenApi().AllowAnonymous();   // /openapi/v1.json
 
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseMiddleware<ExistingData>();
+app.UseRateLimiter();
 app.MapControllers();
-app.MapHealthChecks("/health");
-app.MapGet("/", () => Results.Ok(new { name = "DocToForm API", health = "/health" }));
+app.MapHealthChecks("/health").AllowAnonymous();
+app.MapGet("/", () => Results.Ok(new { name = "DocToForm API", health = "/health" })).AllowAnonymous();
 
 // Apply EF Core migrations on startup (see Data/DatabaseSetup.cs).
 await using (var scope = app.Services.CreateAsyncScope())

@@ -36,6 +36,10 @@ services:
       OpenAI__ApiKey: ${OPENAI_API_KEY:-}
       OpenAI__Model: ${OPENAI_MODEL:-gpt-5-mini}
       Cors__Origins__0: http://localhost:3000
+      # Must equal API_TOKEN_SECRET in web/.env.local: the web app signs the API tokens with it.
+      Auth__SigningKey: ${AUTH_SIGNING_KEY:?Set AUTH_SIGNING_KEY in .env}
+      # Data from before sign-in existed goes to this account the first time it signs in.
+      Auth__ExistingDataOwner: ${AUTH_EXISTING_DATA_OWNER:-dev@example.com}
     depends_on:
       db:
         condition: service_healthy

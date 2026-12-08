@@ -430,3 +430,47 @@ Kushagra asked for three more editor controls: turning any question on and off, 
 - Error messages: every question that can be wrong has an Error messages box with two inputs. "When it is left empty" (new `requiredMessage` on the field) and "When the answer is not accepted" (the existing `validation.message`, which now also covers the email, number and date format checks). Each box shows in grey the message used when it is left empty. The browser and the server use the same messages.
 - Auth: not added. The brief's decision stands: no login for the assignment, with OIDC sign-in, per-team access and an audit log named as next steps in the README.
 - Checked on the local API: Prepared by turned off disappeared from the preview and stayed off after a reload; the custom message "Tell us which business unit this review is for." headed the error summary; asterisks, the key line and the placeholder showed. 127 API tests pass (7 new); type-check, lint and build pass. The local test form was put back as it was.
+
+## Step 36: Sign-in, owners, sharing and access rules (8 Dec 2026)
+
+Kushagra read the assignment again: its one unbuilt line was "Ensure document confidentiality and appropriate access permissions". He chose Neon Auth (managed Better Auth) over writing Google sign-in by hand, with Google offered as well, because the reviewer must always be able to get in (a new Google app starts in testing mode, open only to listed accounts) and because less hand-written security code means less to get wrong before Thursday.
+
+API:
+
+- Every endpoint now needs a bearer token unless it is marked `[AllowAnonymous]` (a fallback policy, so a forgotten attribute locks an endpoint). Open: reading a published form, sending answers and the sample.
+- Tokens come from the web app's `/api/token`: HS256, 5 minutes, issuer `doc-to-form-web`, audience `doc-to-form-api`, claims `sub`, `email`, `name`. `AuthOptions.ValidationParameters()` holds the rules (HS256 only, 30 s clock skew) and refuses a key under 32 bytes.
+- `Auth/Access.cs` holds every permission rule. Owner: everything. Editor: edit, regenerate, publish, see answers. Viewer: look and see answers. No access: 404, never 403, so ids can't be probed. Documents are visible to their owner and to anyone with a role on a form made from them.
+- Fill access per form: Anyone (the default, so existing links keep working), SignedIn, or Shared. A published form that needs sign-in answers 401 with "Sign in to fill in this form"; one shared with specific people answers 403 and names the signed-in email.
+- Sharing by email with Editor or Viewer roles, an activity log (`audit_events`: uploads, analyses, publishing, new versions, sharing, deletes), `SubmittedBy` on answers, and a limit of 20 submissions a minute per address behind forwarded headers.
+- Original files open through signed links (`/file-link`, HMAC with a key derived from the signing key, 10 minutes, tied to the document and to view or download), because an `<iframe>` can't send a header.
+- Existing data: the first sign-in by `Auth__ExistingDataOwner` takes over every document and form without an owner.
+- Migration `AddAccessControl` (existing forms get FillAccess `Anyone`). `AccessTests` (16 tests): tokens with the wrong audience, issuer, key, algorithm or expiry are refused; file links fail after expiry, for another document, for download instead of view, with a stretched expiry or one changed character; the fill access table; no filling in of drafts. 143 tests pass.
+
+Neon:
+
+- Installed the Neon agent skills (neon, neon-auth, neon-postgres) into `.claude/skills` and the Neon MCP server into `.mcp.json` (OAuth, no key in the file). The existing skills in `skills-lock.json` are unchanged.
+- `neon link` to project dry-grass-17688298, branch production, then `neon deploy` with `auth: true` in `web/neon.ts`. The plan showed one change, "+ Neon Auth".
+- Email and password now require a confirmed address (6-digit code by email, sent on sign-up and on a sign-in attempt). This matters because sharing and the existing-data takeover go by email: without it, anyone could sign up as someone else's address. `/api/token` also refuses unconfirmed addresses.
+- Trusted domain added: `https://doctoform-eight.vercel.app`. Google uses Neon's shared development keys for now.
+
+Web:
+
+- `lib/auth/server.ts` and `client.ts` (Neon's SDK), `/api/auth/[...path]` passes sign-in requests to Neon, `/api/token` issues API tokens.
+- `proxy.ts` (Next 16's middleware) uses Neon's guard on every page so a Google sign-in can finish, sends signed-out people to `/auth/sign-in?next=...`, and leaves the landing page and `/forms/<id>` open.
+- `/auth/sign-in`: Sign in or Create account, Continue with Google, the 6-digit code screen with Send a new code, and Forgot password (code, then a new password). The Neon SDK renames server errors (`EMAIL_NOT_VERIFIED` arrives as `email_not_confirmed`, a wrong code as the message "Invalid OTP"), so the page matches both codes and messages.
+- `api.ts` fetches and caches the token in memory, adds it to every call and to the upload, retries once on 401, and gets signed links for the document preview, Download and Open file.
+- The sidebar shows who is signed in with Sign out. The editor has Share (fill access, people and roles, recent activity). Viewers opening the editor are told they can view but not edit. The forms list shows a role badge on shared forms and hides Edit and Delete where they aren't allowed. The fill page explains a 401 or 403 instead of "Form not found". Queries no longer retry 4xx answers.
+
+Checked locally:
+
+- Without a token the API answers 401, and with a bad token 401. With a token, `/api/me` returns the caller.
+- The existing-data owner's first call took over the 30 forms and 16 documents. A second user saw an empty list, and got 404 when publishing the first user's form.
+- `/dashboard` and `/forms` redirect to `/auth/sign-in?next=...`, a form's fill page stays open, and `/api/token` answers 401 without a session.
+- A test account (`doctoform.qa1@example.com`) signed up through the page and was moved to the code screen. A wrong password gave the mismatch message, signing in before confirming went to the code screen, and a wrong code gave "That code isn't right". Continue with Google reached Google's account page through Neon's callback.
+
+Not checked yet:
+
+- The emailed code itself, because the test address has no inbox and the database stores only a hash of the code.
+- A full signed-in session in the browser, and so the sharing dialog and role views against real sessions.
+- The share and fill-access API calls with two real accounts. The scripted version was stopped by the permission check because it changes data.
+- The deploy to Vercel and Render, which needs the new environment variables there.

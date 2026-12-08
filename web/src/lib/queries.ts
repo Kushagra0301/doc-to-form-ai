@@ -35,6 +35,16 @@ export function useDeleteItem() {
 export const useDocument = (id: string) =>
   useQuery({ queryKey: [...keys.documents, id], queryFn: () => api.getDocument(id) });
 
+// Signed links to an original file last 10 minutes; get a fresh one every 8 so an open page keeps working.
+export const useFileLink = (id: string | undefined, download = false) =>
+  useQuery({
+    queryKey: ["file-link", id, download],
+    queryFn: () => api.documentFileLink(id!, download),
+    enabled: !!id,
+    staleTime: 8 * 60_000,
+    refetchInterval: 8 * 60_000,
+  });
+
 export const useForm = (id: string) => useQuery({ queryKey: [...keys.forms, id], queryFn: () => api.getForm(id) });
 
 export { errorText };

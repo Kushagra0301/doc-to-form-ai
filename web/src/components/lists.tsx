@@ -400,9 +400,20 @@ export function FormList() {
           onRetry={() => forms.refetch()}
           search={(f) => `${f.title} ${f.documentName ?? ""}`}
           primary={(f) => f.title}
-          href={(f) => (f.status === "Draft" ? `/forms/${f.id}/edit` : `/forms/${f.id}`)}
+          href={(f) => (f.status === "Draft" && canEdit(f.role) ? `/forms/${f.id}/edit` : `/forms/${f.id}`)}
           cols={[
-            { key: "status", header: "Status", cell: (f) => <Badge tone={formTone[f.status]}>{f.status}</Badge>, className: "w-28" },
+            { key: "status", header: "Status", cell: (f) => (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <Badge tone={formTone[f.status]}>{f.status}</Badge>
+                  {f.role !== "owner" && (
+                    <Tooltip content={f.ownerEmail ? `Shared by ${f.ownerEmail}` : "Shared with you"}>
+                      <Badge tone="neutral" className="capitalize">{f.role}</Badge>
+                    </Tooltip>
+                  )}
+                </span>
+              ),
+              className: "w-36",
+            },
             { key: "source", header: "Source", cell: (f) => <span title={f.documentName ?? undefined}>{f.documentName ?? "None"}</span>, className: "hidden w-44 xl:table-cell" },
             { key: "version", header: "Version", cell: (f) => <span className="tabular">v{f.version}</span>, className: "hidden w-20 2xl:table-cell" },
             { key: "fields", header: "Fields", cell: (f) => <span className="tabular">{f.fieldCount}</span>, className: "w-16" },
@@ -414,18 +425,22 @@ export function FormList() {
               <IconAction label="Preview and fill" href={`/forms/${f.id}`}>
                 <Eye />
               </IconAction>
-              <IconAction label="Edit form" href={`/forms/${f.id}/edit`}>
-                <SquarePen />
-              </IconAction>
+              {canEdit(f.role) && (
+                <IconAction label="Edit form" href={`/forms/${f.id}/edit`}>
+                  <SquarePen />
+                </IconAction>
+              )}
               <IconAction label="Duplicate form" state={rowState[`duplicate:${f.id}`]} onClick={() => duplicate(f.id)}>
                 <CopyPlus />
               </IconAction>
               <IconAction label="Download JSON" state={rowState[`download:${f.id}`]} onClick={() => download(f.id)}>
                 <Download />
               </IconAction>
-              <IconAction label="Delete form" danger onClick={() => ask({ kind: "form", id: f.id, name: f.title })}>
-                <Trash2 />
-              </IconAction>
+              {f.role === "owner" && (
+                <IconAction label="Delete form" danger onClick={() => ask({ kind: "form", id: f.id, name: f.title })}>
+                  <Trash2 />
+                </IconAction>
+              )}
             </>
           )}
           empty={
@@ -450,6 +465,8 @@ export function FormList() {
     </div>
   );
 }
+
+const canEdit = (role: string) => role === "owner" || role === "editor";
 
 function without<T>(obj: Record<string, T>, key: string) {
   const next = { ...obj };

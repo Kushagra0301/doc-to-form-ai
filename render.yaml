@@ -26,3 +26,9 @@ services:
       # The Vercel address of the web app, e.g. https://doc-to-form.vercel.app
       - key: Cors__Origins__0
         sync: false
+      # The same random value as API_TOKEN_SECRET in Vercel (at least 32 characters).
+      - key: Auth__SigningKey
+        sync: false
+      # Your Google address: forms and documents made before sign-in existed become yours when you first sign in.
+      - key: Auth__ExistingDataOwner
+        sync: false

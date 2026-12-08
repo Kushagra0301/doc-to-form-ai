@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { use } from "react";
-import { FileQuestion, FileText, SquarePen } from "lucide-react";
+import { FileQuestion, FileText, Lock, LogIn, SquarePen } from "lucide-react";
+import { ApiError } from "@/lib/api";
 import { errorText, useForm } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,33 @@ export function FormFill({ params }: { params: Promise<{ id: string }> }) {
       </div>
     );
 
+  // The form's owner decides who may fill it in. The API says 401 when signing in would help
+  // and 403 when the form is only for the people it is shared with.
+  const status = form.error instanceof ApiError ? form.error.status : 0;
+  if (status === 401)
+    return (
+      <EmptyState
+        icon={LogIn}
+        title="Sign in to fill in this form"
+        className="py-24"
+        action={
+          <Button asChild>
+            <Link href={`/auth/sign-in?next=${encodeURIComponent(`/forms/${id}`)}`}>Sign in</Link>
+          </Button>
+        }
+      >
+        The owner of this form asks people to sign in first, so they know who answered.
+      </EmptyState>
+    );
+  if (status === 403)
+    return (
+      <EmptyState icon={Lock} title="This form is shared with specific people" className="py-24">
+        {form.error instanceof ApiError && form.error.detail
+          ? form.error.detail
+          : "You haven't been given access. Ask the form's owner to share it with you."}
+      </EmptyState>
+    );
+
   if (form.isError || !form.data)
     return (
       <EmptyState
@@ -57,18 +85,20 @@ export function FormFill({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div>
       <PageHeader
-        back={{ href: "/forms", label: "Forms" }}
+        back={f.role === "filler" ? undefined : { href: "/forms", label: "Forms" }}
         title={f.definition.title}
         description={f.definition.description}
         actions={
           <>
             {live && <CopyButton text={() => window.location.href} label="Copy link" copiedLabel="Link copied" />}
-            <Button asChild variant="secondary">
-              <Link href={`/forms/${f.id}/edit`}>
-                <SquarePen />
-                Edit form
-              </Link>
-            </Button>
+            {(f.role === "owner" || f.role === "editor") && (
+              <Button asChild variant="secondary">
+                <Link href={`/forms/${f.id}/edit`}>
+                  <SquarePen />
+                  Edit form
+                </Link>
+              </Button>
+            )}
           </>
         }
       >

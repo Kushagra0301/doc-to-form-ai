@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, CircleAlert, Download, FileQuestion, Loader2, Sparkles, SquarePen, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
-import { errorText, keys, useDeleteItem, useDocument } from "@/lib/queries";
+import { errorText, keys, useDeleteItem, useDocument, useFileLink } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn, formatBytes, formatDate } from "@/lib/utils";
 import { WhyDisabled } from "@/components/ui/action";
@@ -30,6 +30,8 @@ export function DocumentView({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
   const qc = useQueryClient();
   const doc = useDocument(id);
+  const original = useFileLink(id);
+  const download = useFileLink(id, true);
   const del = useDeleteItem();
   const [confirm, setConfirm] = useState(false);
   const [tab, setTab] = useState<"text" | "original">("text");
@@ -79,15 +81,17 @@ export function DocumentView({ params }: { params: Promise<{ id: string }> }) {
         actions={
           <>
             <Button asChild variant="secondary">
-              <a href={api.documentFileUrl(d.id, true)}>
+              <a href={download.data} aria-disabled={!download.data}>
                 <Download />
                 Download
               </a>
             </Button>
-            <Button variant="danger-ghost" onClick={() => setConfirm(true)}>
-              <Trash2 />
-              Delete
-            </Button>
+            {d.isOwner && (
+              <Button variant="danger-ghost" onClick={() => setConfirm(true)}>
+                <Trash2 />
+                Delete
+              </Button>
+            )}
           </>
         }
       />
@@ -109,7 +113,7 @@ export function DocumentView({ params }: { params: Promise<{ id: string }> }) {
           )}
           {tab === "original" && isPdf ? (
             <iframe
-              src={api.documentFileUrl(d.id)}
+              src={original.data}
               title={d.fileName}
               className="h-[75vh] w-full rounded-[var(--radius-panel)] border border-rule bg-surface"
             />

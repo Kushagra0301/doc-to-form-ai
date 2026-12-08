@@ -22,6 +22,46 @@ namespace DocToForm.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("DocToForm.Api.Domain.AuditEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("FormId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("FormId");
+
+                    b.ToTable("audit_events", (string)null);
+                });
+
             modelBuilder.Entity("DocToForm.Api.Domain.DocumentEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -49,6 +89,14 @@ namespace DocToForm.Api.Data.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<string>("OwnerEmail")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<string>("OwnerId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<int>("PageCount")
                         .HasColumnType("integer");
 
@@ -64,6 +112,8 @@ namespace DocToForm.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
 
                     b.HasIndex("UploadedAt");
 
@@ -85,6 +135,19 @@ namespace DocToForm.Api.Data.Migrations
 
                     b.Property<Guid?>("DocumentId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("FillAccess")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("OwnerEmail")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<string>("OwnerId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("timestamp with time zone");
@@ -113,9 +176,35 @@ namespace DocToForm.Api.Data.Migrations
 
                     b.HasIndex("DocumentId");
 
+                    b.HasIndex("OwnerId");
+
                     b.HasIndex("UpdatedAt");
 
                     b.ToTable("forms", (string)null);
+                });
+
+            modelBuilder.Entity("DocToForm.Api.Domain.FormShare", b =>
+                {
+                    b.Property<Guid>("FormId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("FormId", "Email");
+
+                    b.HasIndex("Email");
+
+                    b.ToTable("form_shares", (string)null);
                 });
 
             modelBuilder.Entity("DocToForm.Api.Domain.FormSubmission", b =>
@@ -137,6 +226,10 @@ namespace DocToForm.Api.Data.Migrations
                     b.Property<DateTime>("SubmittedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("SubmittedBy")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("FormId");
@@ -152,6 +245,17 @@ namespace DocToForm.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Document");
+                });
+
+            modelBuilder.Entity("DocToForm.Api.Domain.FormShare", b =>
+                {
+                    b.HasOne("DocToForm.Api.Domain.FormEntity", "Form")
+                        .WithMany("Shares")
+                        .HasForeignKey("FormId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Form");
                 });
 
             modelBuilder.Entity("DocToForm.Api.Domain.FormSubmission", b =>
@@ -172,6 +276,8 @@ namespace DocToForm.Api.Data.Migrations
 
             modelBuilder.Entity("DocToForm.Api.Domain.FormEntity", b =>
                 {
+                    b.Navigation("Shares");
+
                     b.Navigation("Submissions");
                 });
 #pragma warning restore 612, 618
