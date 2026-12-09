@@ -601,3 +601,7 @@ A question can now be shown in the form but locked: people see its answer and ca
 - **API.** `readOnly` is a new field setting in `FormSchema.cs` and `form-schema.ts`. On submit, `FormValidator.ReadOnlyAnswers` replaces whatever was sent with the default, in the shape of that kind of answer: text, number, ticked or not, list of choices. A request sent straight to the API can't change the answer either. Tables, repeating tables and signatures can't be read-only, because one default can't fill them; the normaliser turns the setting off for them and for calculated fields.
 
 Checked: 177 API tests (8 new), typecheck, lint and `next build` pass.
+
+## Step 52: Own tab icon (9 Dec 2026)
+
+The browser tab still showed the Next.js logo from the starter template (`src/app/favicon.ico`). It is replaced by `src/app/icon.svg`: a page with two form lines and a tick on the app's primary blue. Next.js serves it as `/icon.svg` and adds the `<link rel="icon">` itself. There was no other Next.js or Vercel logo in the app.
