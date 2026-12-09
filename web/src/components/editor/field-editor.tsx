@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { isPrefilled } from "@/lib/prefill";
+import { canBeReadOnly, isPrefilled } from "@/lib/prefill";
 import { ArrowUp, ChevronDown, FileSearch, Plus, Trash2, X } from "lucide-react";
 import { CONTROL_GROUPS, CONTROLS } from "@/lib/controls";
 import { FIELD_TYPES, COLUMN_TYPES, type ColumnType, type FieldType, type FormField, type ValidationIssue } from "@/lib/form-schema";
@@ -178,10 +178,25 @@ export function FieldEditor({
       )}
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        {!info.isStatic && !calculated && (
+        {!info.isStatic && !calculated && !f.readOnly && (
           <label className="flex w-fit items-center gap-3 text-[13px] font-medium">
             <Switch checked={f.required} disabled={!!f.disabled} onCheckedChange={(v) => edit((x) => void (x.required = v))} />
             Required
+          </label>
+        )}
+        {canBeReadOnly(f) && (
+          <label className="flex w-fit items-center gap-3 text-[13px] font-medium">
+            <Switch
+              checked={calculated || !!f.readOnly}
+              disabled={calculated || !!f.disabled}
+              onCheckedChange={(on) =>
+                edit((x) => {
+                  x.readOnly = on ? true : undefined;
+                  if (on) x.required = false;
+                })
+              }
+            />
+            Read-only
           </label>
         )}
         <label className="flex w-fit items-center gap-3 text-[13px] font-medium">
@@ -189,6 +204,15 @@ export function FieldEditor({
           Show in the form
         </label>
       </div>
+      {!f.disabled && (calculated || f.readOnly) && (
+        <p className="-mt-2 text-[12px] text-ink-3">
+          {calculated
+            ? "Shown but locked: it is worked out from other answers."
+            : f.defaultValue?.trim()
+              ? "Shown but locked: everyone sees the default answer and can't change it."
+              : "Shown but locked. Give it a default answer, or it stays empty."}
+        </p>
+      )}
       {f.disabled && (
         <p className="-mt-2 text-[12px] text-ink-3">Turned off. It stays here with its settings, but people filling in the form won&rsquo;t see it.</p>
       )}
@@ -331,13 +355,13 @@ export function FieldEditor({
         </fieldset>
       )}
 
-      {hasMore && more && (
+      {hasMore && (more || f.readOnly) && (
         <div className="space-y-4 border-t border-rule pt-4">
           {!info.isStatic && !info.hasColumns && f.type !== "signature" && (
             <Row
               label="Default answer"
               htmlFor={id("def")}
-              hint={`Everyone who opens the form sees it filled in, so use it only for values that are the same for everyone.${info.hasOptions ? " Use the choice's value; separate several with commas." : ""}`}
+              hint={`Everyone who opens the form sees it filled in, so use it only for values that are the same for everyone.${info.hasOptions ? " Use the choice's value; separate several with commas." : ""}${f.type === "checkbox" ? ' Type "true" to start it ticked.' : ""}`}
             >
               <Input id={id("def")} value={f.defaultValue ?? ""} onChange={(e) => edit((x) => void (x.defaultValue = e.target.value || null))} />
             </Row>

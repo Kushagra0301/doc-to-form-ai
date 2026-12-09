@@ -436,6 +436,11 @@ function FieldRow({
               Prefilled
             </span>
           )}
+          {f.readOnly && !f.disabled && (
+            <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-ink-2" title="Shown with its default answer, which can't be changed">
+              Read-only
+            </span>
+          )}
           {issues.length > 0 && <CircleAlert className="size-4 shrink-0 text-danger" aria-label="Has a problem" />}
         </button>
         <Menu>

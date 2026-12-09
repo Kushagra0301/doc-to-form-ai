@@ -128,6 +128,10 @@ public sealed class FormField
     // Set only by people; the AI never sees or sets it.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Disabled { get; set; }
+    // Shown in the form with its default answer, which nobody filling it in can change; the API
+    // stores the default whatever is sent. Calculated fields are always read-only. Set in the editor.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ReadOnly { get; set; }
     // Shown instead of "X is required." when a required question is left empty. Set in the editor.
     public string? RequiredMessage { get; set; }
 }

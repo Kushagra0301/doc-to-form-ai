@@ -81,6 +81,8 @@ export interface FormField {
   formula?: string | null;
   /** Turned off in the editor: kept in the form, but not shown or asked when it is filled in. */
   disabled?: boolean;
+  /** Shown with its default answer, which people filling in the form can't change. Calculated fields always are. */
+  readOnly?: boolean;
   /** Shown instead of "X is required." when a required question is left empty. Set in the editor. */
   requiredMessage?: string | null;
 }

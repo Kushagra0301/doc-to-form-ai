@@ -591,3 +591,13 @@ A full run on the DAPA protocol worked end to end. It also turned up these probl
 - *The form description was cut off in the editor* (a fixed two-line box). It now grows to fit the text.
 
 Checked: 169 API tests (1 new), typecheck, lint and `next build` pass.
+
+## Step 51: Read-only questions (9 Dec 2026)
+
+A question can now be shown in the form but locked: people see its answer and can't change it. Use it for a fixed value everyone should see, such as a site name or a protocol version.
+
+- **Editor.** A "Read-only" switch next to Required and Show in the form. Turning it on makes the question not required and opens the Default answer box, which holds the locked value. Calculated fields show the switch on and greyed out, because a formula's answer is always locked. The outline marks these questions "Read-only". Read-only answers are left out of the "starts already answered" check before publishing, because the owner chose them on purpose.
+- **Fill page.** The control sits inside a disabled `<fieldset>`, which locks inputs, choices and ticks without touching the form's state. The label says "Read-only". A draft saved in the browser can't override the locked value.
+- **API.** `readOnly` is a new field setting in `FormSchema.cs` and `form-schema.ts`. On submit, `FormValidator.ReadOnlyAnswers` replaces whatever was sent with the default, in the shape of that kind of answer: text, number, ticked or not, list of choices. A request sent straight to the API can't change the answer either. Tables, repeating tables and signatures can't be read-only, because one default can't fill them; the normaliser turns the setting off for them and for calculated fields.
+
+Checked: 177 API tests (8 new), typecheck, lint and `next build` pass.

@@ -226,6 +226,39 @@ public static class FormValidator
         return kept;
     }
 
+    // A read-only question always holds its default answer, whatever the browser sent.
+    public static Dictionary<string, JsonElement> ReadOnlyAnswers(FormDefinition form, Dictionary<string, JsonElement> data)
+    {
+        var result = new Dictionary<string, JsonElement>(data);
+        foreach (var f in form.Sections.SelectMany(s => s.Fields).Where(f => f.ReadOnly))
+        {
+            var answer = DefaultAnswer(f);
+            if (answer is { } a) result[f.Id] = a;
+            else result.Remove(f.Id);
+        }
+        return result;
+    }
+
+    // The default answer in the shape a submission holds it (mirrors defaultValues() in build-zod.ts).
+    private static JsonElement? DefaultAnswer(FormField f)
+    {
+        var d = f.DefaultValue?.Trim() ?? "";
+        switch (f.Type)
+        {
+            case FieldType.Checkbox:
+                return JsonSerializer.SerializeToElement(d == "true");
+            case FieldType.CheckboxGroup:
+            case FieldType.Checklist:
+                return JsonSerializer.SerializeToElement(d.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToList());
+            case FieldType.Number:
+                return double.TryParse(d, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n)
+                    ? JsonSerializer.SerializeToElement(n)
+                    : null;
+            default:
+                return d.Length > 0 ? JsonSerializer.SerializeToElement(d) : null;
+        }
+    }
+
     // Checks a submission against the published form: required fields, ranges, checklist rules.
     public static List<ValidationIssue> ValidateSubmission(FormDefinition form, Dictionary<string, JsonElement> data)
     {

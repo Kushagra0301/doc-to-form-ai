@@ -17,7 +17,7 @@ const SignatureField = dynamic(() => import("./signature-field").then((m) => m.S
 });
 
 const big = "h-11 text-[16px]";
-const tick = "size-[18px] shrink-0 accent-[var(--primary)] cursor-pointer";
+const tick = "size-[18px] shrink-0 accent-[var(--primary)] cursor-pointer disabled:cursor-not-allowed";
 
 // A red asterisk after a required question's label; screen readers hear "required" instead.
 export function RequiredMark() {
@@ -53,6 +53,8 @@ export function FieldControl({ field: f }: { field: FormField }) {
           {f.label}
           {f.formula ? (
             <span className="ml-2 text-[13px] font-normal text-ink-3">Calculated</span>
+          ) : f.readOnly ? (
+            <span className="ml-2 text-[13px] font-normal text-ink-3">Read-only</span>
           ) : !hasInputs(f) ? (
             <span className="ml-2 text-[13px] font-normal text-ink-3">For reference, from the document</span>
           ) : (
@@ -66,7 +68,14 @@ export function FieldControl({ field: f }: { field: FormField }) {
         </p>
       )}
 
-      <Control field={f} invalid={!!error} describedBy={describedBy} />
+      {/* A disabled fieldset locks every control inside it without touching the form state. */}
+      {f.readOnly ? (
+        <fieldset disabled className="contents [&_label]:cursor-not-allowed [&_label]:hover:bg-transparent">
+          <Control field={f} invalid={!!error} describedBy={describedBy} />
+        </fieldset>
+      ) : (
+        <Control field={f} invalid={!!error} describedBy={describedBy} />
+      )}
 
       {error && <ErrorText id={errId!} message={error.message ?? "Check this field."} />}
     </Wrapper>
@@ -224,6 +233,7 @@ function Control({ field: f, invalid, describedBy }: { field: FormField; invalid
                 <span>
                   <span className="font-medium">{f.label}</span>
                   {f.required && <RequiredMark />}
+                  {f.readOnly && <span className="ml-2 text-[13px] font-normal text-ink-3">Read-only</span>}
                   {f.description && <span className="mt-0.5 block text-[14px] text-ink-2">{f.description}</span>}
                 </span>
               </label>

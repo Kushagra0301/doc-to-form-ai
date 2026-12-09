@@ -15,6 +15,10 @@ public static partial class FormNormalizer
 
     private static readonly HashSet<FieldType> TableTypes = [FieldType.Table, FieldType.RepeatingTable];
 
+    // A read-only field holds one fixed answer, so it has to be a kind of answer a default can give.
+    private static readonly HashSet<FieldType> NoReadOnly =
+        [FieldType.Table, FieldType.RepeatingTable, FieldType.Signature, FieldType.StaticText];
+
     public static string Slug(string s, string fallback)
     {
         var slug = NonSlug().Replace(s.ToLowerInvariant(), "_").Trim('_');
@@ -67,6 +71,8 @@ public static partial class FormNormalizer
                 if (field.Type != FieldType.Table) field.FixedRows = null;
                 if (field.Type != FieldType.StaticText) field.Content = null;
                 if (field.Type == FieldType.StaticText) field.Required = false;
+                if (NoReadOnly.Contains(field.Type) || field.Formula != null) field.ReadOnly = false;
+                if (field.ReadOnly) field.Required = false;
                 if (field.Validation != null && IsEmpty(field.Validation)) field.Validation = null;
             }
         }

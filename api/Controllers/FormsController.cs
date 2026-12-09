@@ -325,13 +325,14 @@ public sealed class FormsController(
                 ? Problem(statusCode: 403, title: "This form is shared with specific people")
                 : Problem(statusCode: 401, title: "Sign in to fill in this form");
 
-        // Calculated answers are worked out here, whatever the browser sent for them.
+        // Calculated and read-only answers are set here, whatever the browser sent for them.
         // Questions turned off in the editor are not asked, so they are neither checked nor kept.
         var full = Read(form.SchemaJson);
         var off = full.Sections.SelectMany(s => s.Fields).Where(f => f.Disabled).Select(f => f.Id).ToHashSet();
         data = data.Where(kv => !off.Contains(kv.Key)).ToDictionary();
         var def = full.WithoutDisabled();
         data = FormValidator.KnownAnswersOnly(def, data);
+        data = FormValidator.ReadOnlyAnswers(def, data);
         data = Formula.Apply(def, data);
         var issues = FormValidator.ValidateSubmission(def, data);
         if (issues.Count > 0)

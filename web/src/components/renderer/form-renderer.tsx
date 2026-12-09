@@ -50,11 +50,13 @@ export function FormRenderer({
     }
   });
   const [restored, setRestored] = useState(!!draft);
+  const lockedDefaults = Object.fromEntries(fields.filter((f) => f.readOnly).map((f) => [f.id, defaults[f.id]]));
 
   const methods = useForm<FormValues>({
     // The schema is built at runtime, so TypeScript can't infer its type; FormValues describes it.
     resolver: zodResolver(schema) as unknown as Resolver<FormValues>,
-    defaultValues: draft ? { ...defaults, ...draft } : defaults,
+    // A saved draft can't change a read-only answer.
+    defaultValues: draft ? { ...defaults, ...draft, ...lockedDefaults } : defaults,
     // Errors appear when the user leaves a field, then update as they type (NN/g, CXL guidance).
     mode: "onTouched",
     // On a failed submit, focus goes to the error summary instead (GOV.UK pattern), which links to each field.
