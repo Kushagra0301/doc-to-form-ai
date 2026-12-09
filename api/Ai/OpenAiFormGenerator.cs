@@ -26,6 +26,7 @@ public interface IFormGenerator
     string Model { get; }
     Task<FormDefinition> GenerateFormAsync(string fileName, IReadOnlyList<DocumentBlock> blocks, CancellationToken ct);
     Task<FormSection> RegenerateSectionAsync(FormSection current, IReadOnlyList<DocumentBlock> blocks, string? instruction, CancellationToken ct);
+    Task<List<DocumentBlock>> ReadScanAsync(string fileName, byte[] pdf, CancellationToken ct);
 }
 
 public sealed class OpenAiFormGenerator(HttpClient http, IOptions<OpenAiOptions> options, ILogger<OpenAiFormGenerator> log)
@@ -83,7 +84,30 @@ public sealed class OpenAiFormGenerator(HttpClient http, IOptions<OpenAiOptions>
         return wrapper.Sections[0];
     }
 
-    private async Task<T> CallAsync<T>(string userPrompt, string schemaName, JsonObject schema, CancellationToken ct)
+    // A scanned PDF has no text to extract, so the model reads the page images and writes them out
+    // as the same blocks the extractors make. The rest of the app then works as for any document.
+    public async Task<List<DocumentBlock>> ReadScanAsync(string fileName, byte[] pdf, CancellationToken ct)
+    {
+        log.LogInformation("Reading scanned {File} ({Bytes} bytes) with {Model}", fileName, pdf.Length, _opt.Model);
+        var content = new JsonArray(
+            new JsonObject
+            {
+                ["type"] = "file",
+                ["file"] = new JsonObject
+                {
+                    ["filename"] = Path.GetFileName(fileName),
+                    ["file_data"] = "data:application/pdf;base64," + Convert.ToBase64String(pdf)
+                }
+            },
+            new JsonObject { ["type"] = "text", ["text"] = Prompts.ReadScan });
+        var read = await CallAsync<ScanResult>(content, "document_blocks", FormJsonSchema.Blocks(), ct, Prompts.ScanSystem);
+        return ScanBlocks.From(read.Blocks);
+    }
+
+    private Task<T> CallAsync<T>(string userPrompt, string schemaName, JsonObject schema, CancellationToken ct) =>
+        CallAsync<T>(JsonValue.Create(userPrompt)!, schemaName, schema, ct, Prompts.System);
+
+    private async Task<T> CallAsync<T>(JsonNode userContent, string schemaName, JsonObject schema, CancellationToken ct, string system)
     {
         if (string.IsNullOrWhiteSpace(_opt.ApiKey))
             throw new AiException("OpenAI API key is not configured. Set OpenAI__ApiKey.");
@@ -92,8 +116,8 @@ public sealed class OpenAiFormGenerator(HttpClient http, IOptions<OpenAiOptions>
         {
             ["model"] = _opt.Model,
             ["messages"] = new JsonArray(
-                new JsonObject { ["role"] = "system", ["content"] = Prompts.System },
-                new JsonObject { ["role"] = "user", ["content"] = userPrompt }),
+                new JsonObject { ["role"] = "system", ["content"] = system },
+                new JsonObject { ["role"] = "user", ["content"] = userContent }),
             ["response_format"] = new JsonObject
             {
                 ["type"] = "json_schema",

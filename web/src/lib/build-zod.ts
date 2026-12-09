@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { FormDefinition, FormField, TableColumn } from "./form-schema";
+import { richToText } from "./rich-text";
 
 // Turns a form definition into a Zod schema, so the browser checks the same rules the API checks
 // in FormValidator.ValidateSubmission. Values are kept as strings while editing (inputs give strings)
@@ -122,7 +123,9 @@ function fieldSchema(f: FormField): z.ZodType | null {
 
     default:
       // Every other control holds a string: text, long text, email, phone, date, dropdown, radio, signature.
-      return z.string().superRefine((s, ctx) => {
+      return z.string().superRefine((raw, ctx) => {
+        // Rich text is checked on its words, not its HTML.
+        const s = f.type === "rich_text" ? richToText(raw) : raw;
         if (isBlank(s)) {
           if (required)
             ctx.addIssue({
@@ -136,7 +139,7 @@ function fieldSchema(f: FormField): z.ZodType | null {
         if (f.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) ctx.addIssue({ code: "custom", message: msg("Enter an email address like name@example.com.") });
         // A phone number without its own format still needs to look like one: 7 to 15 digits.
         if (f.type === "phone" && !v.pattern && !isPhone(s)) ctx.addIssue({ code: "custom", message: msg("Enter a phone number with 7 to 15 digits.") });
-        if (f.type !== "signature" && s.length > MAX_ANSWER_CHARS) ctx.addIssue({ code: "custom", message: msg(`Use at most ${MAX_ANSWER_CHARS.toLocaleString("en-IN")} characters.`) });
+        if (f.type !== "signature" && raw.length > MAX_ANSWER_CHARS) ctx.addIssue({ code: "custom", message: msg(`Use at most ${MAX_ANSWER_CHARS.toLocaleString("en-IN")} characters.`) });
         if (v.minLength != null && s.length < v.minLength) ctx.addIssue({ code: "custom", message: msg(`Use at least ${v.minLength} characters.`) });
         if (v.maxLength != null && s.length > v.maxLength) ctx.addIssue({ code: "custom", message: msg(`Use at most ${v.maxLength} characters.`) });
         if (v.pattern) {

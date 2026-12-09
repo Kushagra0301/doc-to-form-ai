@@ -192,7 +192,7 @@ const USES = [
 const FAQ = [
   {
     q: "What kinds of documents work?",
-    a: "Word (.docx) and PDFs that contain text. A scanned PDF is a picture of text, so there is nothing to read: upload the Word version or a text PDF instead.",
+    a: "Word (.docx) and PDF, including scanned PDFs of up to 30 pages: when a PDF has pictures of pages instead of text, the AI reads the pages first. Check that reading against the original before you analyse it.",
   },
   {
     q: "Do I have to accept what the AI suggests?",

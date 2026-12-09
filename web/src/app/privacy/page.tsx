@@ -51,8 +51,8 @@ export default function PrivacyPage() {
               <li>Neon stores the database, including accounts and sign-in sessions (Singapore region).</li>
               <li>Render runs the server that reads documents and checks answers (Singapore region). Vercel serves the website.</li>
               <li>
-                OpenAI receives the text of a document when you choose to analyse it, to suggest the form. OpenAI does not use data sent through
-                its API to train its models by default.
+                OpenAI receives the text of a document when you choose to analyse it, to suggest the form. A scanned PDF (pictures of pages) is sent
+                to OpenAI when you upload it, so its text can be read. OpenAI does not use data sent through its API to train its models by default.
               </li>
               <li>Google, if you choose &ldquo;Continue with Google&rdquo;, tells us your name, email address and profile picture. Nothing else is requested.</li>
             </ul>

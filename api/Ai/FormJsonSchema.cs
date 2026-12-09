@@ -105,6 +105,23 @@ public static class FormJsonSchema
     };
 
     // Schema for a whole form.
+    // A scanned document written out as blocks: the shape the extractors produce.
+    public static JsonObject Blocks() => Obj(new JsonObject
+    {
+        ["blocks"] = new JsonObject
+        {
+            ["type"] = "array",
+            ["items"] = Obj(new JsonObject
+            {
+                ["kind"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("heading", "paragraph", "list_item", "table") },
+                ["level"] = new JsonObject { ["type"] = "integer" },
+                ["text"] = Str(),
+                ["page"] = new JsonObject { ["type"] = "integer" },
+                ["rows"] = NullableArray(new JsonObject { ["type"] = "array", ["items"] = Str() })
+            })
+        }
+    });
+
     public static JsonObject Form()
     {
         var schema = Obj(new JsonObject

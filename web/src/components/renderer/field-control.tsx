@@ -5,6 +5,7 @@ import { Controller, useFieldArray, useFormContext, type FieldError } from "reac
 import { CircleAlert, Plus, Trash2 } from "lucide-react";
 import type { FormField, TableColumn } from "@/lib/form-schema";
 import { dateLimit, emptyRow, hasInputs, type FormValues, type Row } from "@/lib/build-zod";
+import { RichTextInput } from "./rich-text-input";
 import { cn } from "@/lib/utils";
 import { Input, NativeSelect, Textarea } from "@/components/ui/inputs";
 import { Button } from "@/components/ui/button";
@@ -111,8 +112,21 @@ function Control({ field: f, invalid, describedBy }: { field: FormField; invalid
         const list = Array.isArray(field.value) ? (field.value as string[]) : [];
 
         switch (f.type) {
-          case "textarea":
           case "rich_text":
+            return (
+              <RichTextInput
+                id={f.id}
+                value={str}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                label={f.label}
+                readOnly={!!f.readOnly}
+                invalid={invalid}
+                describedBy={describedBy}
+              />
+            );
+
+          case "textarea":
             return (
               <Textarea
                 id={f.id}
@@ -121,7 +135,7 @@ function Control({ field: f, invalid, describedBy }: { field: FormField; invalid
                 onChange={field.onChange}
                 onBlur={field.onBlur}
                 placeholder={f.placeholder ?? undefined}
-                rows={f.type === "rich_text" ? 6 : 4}
+                rows={4}
                 className="text-[16px]"
                 {...aria}
               />

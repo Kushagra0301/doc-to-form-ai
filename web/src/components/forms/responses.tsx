@@ -5,6 +5,7 @@ import { use } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Inbox, RotateCw } from "lucide-react";
 import { api } from "@/lib/api";
+import { richToText } from "@/lib/rich-text";
 import { errorText, useForm } from "@/lib/queries";
 import { useHydrated } from "@/lib/use-hydrated";
 import type { FormField, Submission } from "@/lib/form-schema";
@@ -113,6 +114,7 @@ function show(f: FormField, v: unknown): string {
   const label = (x: unknown) => f.options?.find((o) => o.value === x)?.label ?? String(x);
   if (f.type === "signature") return typeof v === "string" && v.startsWith("typed:") ? `Signed: ${v.slice(6)}` : "Signed";
   if (f.type === "checkbox") return v === true ? "Yes" : "";
+  if (f.type === "rich_text" && typeof v === "string") return richToText(v);
   if (Array.isArray(v) && (f.type === "table" || f.type === "repeating_table")) {
     const cols = (f.columns ?? []).filter((c) => c.type !== "static");
     return v

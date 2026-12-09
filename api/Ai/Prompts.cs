@@ -112,6 +112,22 @@ Only create sections for the blocks in this part. Use a form title that describe
 {blocks}
 """;
 
+    public const string ScanSystem = """
+You transcribe scanned documents. You copy what is printed on the pages exactly, in reading order.
+You never summarise, translate, correct or add anything.
+""";
+
+    public const string ReadScan = """
+The attached PDF is scanned: its pages are pictures. Write out everything printed on them as blocks, in reading order.
+- heading: a title or section heading. level 1 for the document title, 2 for sections, 3 for subsections.
+- paragraph: running text, a label with its blank or line to fill in (keep the blank as "____"), an instruction.
+- list_item: one item of a bulleted or numbered list, without the bullet or number.
+- table: rows = the cells row by row, the header row first; an empty cell is "". text is "".
+Copy checkbox marks as [ ] and [X]. Leave out page numbers, running headers and footers repeated on every page.
+page = the page number the block is on, starting at 1. level is 0 for anything that isn't a heading;
+rows is null for anything that isn't a table.
+""";
+
     public static string RegenerateSection(string currentSectionJson, string blocks, string? instruction) => $"""
 Regenerate ONE form section from the document blocks below. Return a single section in the given schema.
 Keep the same section id. Field ids may change only when the field itself changes.

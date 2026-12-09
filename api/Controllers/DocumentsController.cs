@@ -25,6 +25,7 @@ public sealed class DocumentsController(
     ILogger<DocumentsController> log) : ControllerBase
 {
     public const long MaxFileBytes = 20 * 1024 * 1024; // 20 MB
+    private const int MaxScanPages = 30;
 
     // POST /api/documents  (multipart/form-data, field name "file")
     // Saves the original file, extracts its structure, and returns the blocks for the preview.
@@ -61,9 +62,26 @@ public sealed class DocumentsController(
                 detail: "The file looks damaged, password-protected, or is not a real .docx/.pdf.");
         }
 
+        // A scanned PDF has pictures of pages and almost no text: the AI reads the pages instead.
+        if (type == ExtractionService.PdfType && ScanBlocks.LooksScanned(result))
+        {
+            if (result.PageCount > MaxScanPages)
+                return Problem(statusCode: 422, title: "Scanned document too long",
+                    detail: $"This PDF is scanned (pictures of pages). Scans of up to {MaxScanPages} pages can be read; this one has {result.PageCount}.");
+            try
+            {
+                result.Blocks = await generator.ReadScanAsync(file.FileName, bytes, ct);
+            }
+            catch (Exception ex) when (ex is AiException or HttpRequestException or TaskCanceledException or JsonException)
+            {
+                log.LogWarning(ex, "Could not read scanned {File}", file.FileName);
+                return Problem(statusCode: 502, title: "Could not read the scanned pages",
+                    detail: "This PDF is scanned, and the AI that reads scans did not answer. Please try again.");
+            }
+        }
+
         if (result.Blocks.Count == 0)
-            return Problem(statusCode: 422, title: "No text found",
-                detail: "No text could be read. Scanned PDFs (images of pages) are not supported yet.");
+            return Problem(statusCode: 422, title: "No text found", detail: "No text could be read from this document.");
 
         var doc = new DocumentEntity
         {

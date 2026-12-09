@@ -100,7 +100,7 @@ export function UploadDocument() {
                 />
               </div>
               <p className="tabular mt-2 text-[13px] text-ink-2" aria-live="polite">
-                {state.percent < 100 ? `Uploading, ${state.percent}%` : "Reading the document..."}
+                {state.percent < 100 ? `Uploading, ${state.percent}%` : "Reading the document... A scanned PDF takes up to a minute."}
               </p>
             </div>
           ) : (

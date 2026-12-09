@@ -605,3 +605,18 @@ Checked: 177 API tests (8 new), typecheck, lint and `next build` pass.
 ## Step 52: Own tab icon (9 Dec 2026)
 
 The browser tab still showed the Next.js logo from the starter template (`src/app/favicon.ico`). It is replaced by `src/app/icon.svg`: a page with two form lines and a tick on the app's primary blue. Next.js serves it as `/icon.svg` and adds the `<link rel="icon">` itself. There was no other Next.js or Vercel logo in the app.
+
+## Step 53: Closing the gaps against the brief (9 Dec 2026)
+
+A line-by-line check of `Assignment.docx` found four soft spots. Two are now fixed in code, two are explained.
+
+**Rich text.** The "Rich text" control was a bigger plain text box. It is now an editor with bold, italic, bulleted and numbered lists (Tiptap 3, `components/renderer/rich-text-input.tsx`). Only those formats exist in it, so pasted headings, links or images arrive as plain paragraphs. The answer is stored as that small piece of HTML.
+- The API cleans it on submit (`FormValidator.CleanHtml`): only `p`, `br`, `strong`, `em`, `ul`, `ol` and `li` survive, with no attributes, so a request sent straight to the API can't store a script or a link.
+- "Required" and length rules count the words, not the tags, in the browser (`lib/rich-text.ts`) and on the server (`FormValidator.RichText`). An empty editor counts as no answer.
+- The Responses page and the CSV show it as plain text with bullets.
+
+**Scanned PDFs.** A PDF with almost no text for its pages (under 40 characters a page) is a scan. Up to 30 pages, the API sends the file to the model with a second strict schema (`FormJsonSchema.Blocks`), and the model writes the pages out as headings, paragraphs, list items and tables. `ScanBlocks.From` tidies and numbers them, and from there the document is like any other. The upload screen says a scan takes up to a minute; the privacy page and the FAQ say a scan goes to OpenAI at upload.
+
+**Explained in the README.** The brief's "existing form designer" is this app's own editor, which opens AI drafts, published forms and empty forms alike. "Validate before saving": every save is checked and its problems listed, and publishing is refused until there are none.
+
+Checked: 187 API tests (10 new), typecheck, lint and `next build` pass.

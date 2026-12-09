@@ -333,6 +333,7 @@ public sealed class FormsController(
         var def = full.WithoutDisabled();
         data = FormValidator.KnownAnswersOnly(def, data);
         data = FormValidator.ReadOnlyAnswers(def, data);
+        data = FormValidator.CleanRichText(def, data);
         data = Formula.Apply(def, data);
         var issues = FormValidator.ValidateSubmission(def, data);
         if (issues.Count > 0)

@@ -123,7 +123,7 @@ export function DocumentView({ params }: { params: Promise<{ id: string }> }) {
                 <DocumentBlocks blocks={d.blocks} showIds />
               ) : (
                 <EmptyState icon={FileQuestion} title="No text found">
-                  This file has no readable text. If it is a scanned PDF, upload the Word version or a text PDF.
+                  No text could be read from this file. Try the Word version or another copy of the PDF.
                 </EmptyState>
               )}
             </div>

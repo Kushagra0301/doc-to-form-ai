@@ -226,6 +226,39 @@ public static class FormValidator
         return kept;
     }
 
+    // Rich text answers keep only paragraphs, line breaks, bold, italic and lists, with no attributes,
+    // so a stored answer can't carry a script or a link wherever it is shown later.
+    public static Dictionary<string, JsonElement> CleanRichText(FormDefinition form, Dictionary<string, JsonElement> data)
+    {
+        var result = new Dictionary<string, JsonElement>(data);
+        foreach (var f in form.Sections.SelectMany(s => s.Fields).Where(f => f.Type == FieldType.RichText))
+            if (result.TryGetValue(f.Id, out var v) && v.ValueKind == JsonValueKind.String)
+                result[f.Id] = JsonSerializer.SerializeToElement(CleanHtml(v.GetString()!));
+        return result;
+    }
+
+    private static readonly Regex AllowedTag = new(@"^<(/?)(p|br|strong|em|ul|ol|li)\b[^>]*>$", RegexOptions.IgnoreCase);
+
+    public static string CleanHtml(string html)
+    {
+        // Every tag is either reduced to its bare allowed form or removed; text between tags stays.
+        var cleaned = Regex.Replace(html, @"<[^>]*>?", m =>
+        {
+            var t = AllowedTag.Match(m.Value);
+            return t.Success ? $"<{t.Groups[1].Value}{t.Groups[2].Value.ToLowerInvariant()}>" : "";
+        });
+        return RichText(cleaned).Length == 0 ? "" : cleaned;
+    }
+
+    // The words of a rich text answer, for "required" and length checks (mirrors richToText in rich-text.ts).
+    public static string RichText(string html)
+    {
+        var s = Regex.Replace(html, @"<li[^>]*>", "• ", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"<br\s*/?>|</(p|li|ul|ol)>", "\n", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, "<[^>]*>", "");
+        return System.Net.WebUtility.HtmlDecode(s).Trim();
+    }
+
     // A read-only question always holds its default answer, whatever the browser sent.
     public static Dictionary<string, JsonElement> ReadOnlyAnswers(FormDefinition form, Dictionary<string, JsonElement> data)
     {
@@ -325,7 +358,7 @@ public static class FormValidator
 
             if (value.ValueKind == JsonValueKind.String && v != null)
             {
-                var s = value.GetString() ?? "";
+                var s = field.Type == FieldType.RichText ? RichText(value.GetString() ?? "") : value.GetString() ?? "";
                 if (v.MinLength != null && s.Length < v.MinLength) issues.Add(new(field.Id, v.Message ?? $"{field.Label} is too short."));
                 if (v.MaxLength != null && s.Length > v.MaxLength) issues.Add(new(field.Id, v.Message ?? $"{field.Label} is too long."));
                 if (!string.IsNullOrWhiteSpace(v.Pattern) && IsValidRegex(v.Pattern) &&
