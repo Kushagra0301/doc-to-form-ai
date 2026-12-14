@@ -620,3 +620,7 @@ A line-by-line check of `Assignment.docx` found four soft spots. Two are now fix
 **Explained in the README.** The brief's "existing form designer" is this app's own editor, which opens AI drafts, published forms and empty forms alike. "Validate before saving": every save is checked and its problems listed, and publishing is refused until there are none.
 
 Checked: 187 API tests (10 new), typecheck, lint and `next build` pass.
+
+## Step 54: Moving off a retired model (14 Dec 2026)
+
+OpenAI shut down `gpt-5-mini` on 11 Dec 2026, so every AI call on the live site failed with "The model gpt-5-mini has been deprecated" (seen as a 502 on "redo section"). OpenAI's deprecations page names `gpt-6.1-terra` as the replacement. Before switching, one request with exactly what the app sends (strict JSON schema, `reasoning_effort: low`, a PDF file part) was tried on `gpt-6.1-terra` and on the cheaper `gpt-6-luna`; both answered correctly in about 3 seconds. The default model is now `gpt-6.1-terra` in `appsettings.json`, `OpenAiOptions`, `render.yaml`, `docker-compose.yml` and `.env.example`. The model was already a setting, so no code changed.

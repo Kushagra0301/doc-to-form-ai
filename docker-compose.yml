@@ -34,7 +34,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=db;Port=5432;Database=doctoform;Username=doctoform;Password=doctoform
       OpenAI__ApiKey: ${OPENAI_API_KEY:-}
-      OpenAI__Model: ${OPENAI_MODEL:-gpt-5-mini}
+      OpenAI__Model: ${OPENAI_MODEL:-gpt-6.1-terra}
       Cors__Origins__0: http://localhost:3000
       # Must equal API_TOKEN_SECRET in web/.env.local: the web app signs the API tokens with it.
       Auth__SigningKey: ${AUTH_SIGNING_KEY:?Set AUTH_SIGNING_KEY in .env}

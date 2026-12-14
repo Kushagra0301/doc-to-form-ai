@@ -11,7 +11,7 @@ namespace DocToForm.Api.Ai;
 public sealed class OpenAiOptions
 {
     public string ApiKey { get; set; } = "";
-    public string Model { get; set; } = "gpt-5-mini";
+    public string Model { get; set; } = "gpt-6.1-terra";
     // Only sent for reasoning models. Leave empty for models that don't support it.
     public string? ReasoningEffort { get; set; } = "low";
     public string BaseUrl { get; set; } = "https://api.openai.com/v1/";

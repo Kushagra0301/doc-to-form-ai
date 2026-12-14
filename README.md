@@ -29,7 +29,7 @@ flowchart LR
     User((User)) --> Web["Next.js 16 app<br/>upload, editor, form renderer"]
     Web -- REST / JSON --> API["ASP.NET Core API (.NET 10)"]
     API --> Extract["Extractors<br/>OpenXml for .docx<br/>PdfPig for .pdf"]
-    API -- "strict JSON schema" --> OpenAI["OpenAI<br/>gpt-5-mini"]
+    API -- "strict JSON schema" --> OpenAI["OpenAI<br/>gpt-6.1-terra"]
     API --> DB[("PostgreSQL<br/>documents, forms,<br/>submissions")]
     Extract --> Blocks["numbered blocks<br/>b1 ... bN"]
     Blocks --> OpenAI
@@ -138,7 +138,7 @@ On Git Bash for Windows, put `MSYS_NO_PATHCONV=1` in front so `/repo/api` isn't 
 | Variable | Where | Default | Purpose |
 |---|---|---|---|
 | `OPENAI_API_KEY` | root `.env` | none | Your OpenAI key. Stays on the server. |
-| `OPENAI_MODEL` | root `.env` | `gpt-5-mini` | Any OpenAI model that supports structured outputs. |
+| `OPENAI_MODEL` | root `.env` | `gpt-6.1-terra` | Any OpenAI model that supports structured outputs. |
 | `OpenAI__ReasoningEffort` | API config | `low` | Leave empty for models without reasoning. |
 | `OpenAI__MaxCharsPerCall` | API config | `60000` | Size of each part of a long document. |
 | `ConnectionStrings__Default` | API config | local compose database | PostgreSQL connection string. |
@@ -211,7 +211,7 @@ Every endpoint needs `Authorization: Bearer <token>` unless it says open. Someon
 - Signing out ends the session at once; an API token already issued stays valid for up to 5 minutes.
 - Scanned PDFs are read by the model, not by OCR software, so check the transcription against the original before analysing. Scans are limited to 30 pages. The PDF extractor for text PDFs reads text positions and, where a table's grid is drawn, its lines. Tables without drawn lines and unusual layouts can still split or merge lines.
 - Files are stored in the database as bytes, which is fine for a demo but not for large volumes.
-- Analysis takes about 20 to 50 seconds per document with `gpt-5-mini`. The Word sample used about 11,600 tokens, the PDF about 4,800.
+- Analysis takes about 20 to 90 seconds per document. It ran on `gpt-5-mini` until OpenAI retired that model on 11 Dec 2026, and now runs on its replacement, `gpt-6.1-terra`. With `gpt-5-mini` the Word sample used about 11,600 tokens, the PDF about 4,800.
 
 ## Next steps
 

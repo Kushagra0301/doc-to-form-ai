@@ -22,7 +22,7 @@ services:
       - key: OpenAI__ApiKey
         sync: false
       - key: OpenAI__Model
-        value: gpt-5-mini
+        value: gpt-6.1-terra
       # The Vercel address of the web app, e.g. https://doc-to-form.vercel.app
       - key: Cors__Origins__0
         sync: false
